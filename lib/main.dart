@@ -53,27 +53,13 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: Stack(
+      body: IndexedStack(
+        index: _tab,
         children: [
           for (var i = 0; i < 3; i++)
-            Positioned.fill(
-              child: IgnorePointer(
-                ignoring: i != _tab,
-                child: TickerMode(
-                  enabled: i == _tab,
-                  child: AnimatedOpacity(
-                    opacity: i == _tab ? 1 : 0,
-                    duration: const Duration(milliseconds: 320),
-                    curve: Curves.easeOut,
-                    child: AnimatedSlide(
-                      offset: i == _tab ? Offset.zero : const Offset(0, .02),
-                      duration: const Duration(milliseconds: 380),
-                      curve: Curves.easeOutCubic,
-                      child: _pages[i],
-                    ),
-                  ),
-                ),
-              ),
+            TickerMode(
+              enabled: i == _tab,
+              child: _FadeOnShow(active: i == _tab, child: _pages[i]),
             ),
         ],
       ),
@@ -177,4 +163,44 @@ class _NavItem extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Tab görünəndə yumşaq görünmə animasiyası (state itmir).
+class _FadeOnShow extends StatefulWidget {
+  const _FadeOnShow({required this.active, required this.child});
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_FadeOnShow> createState() => _FadeOnShowState();
+}
+
+class _FadeOnShowState extends State<_FadeOnShow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+
+  @override
+  void didUpdateWidget(_FadeOnShow old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (context, child) {
+          final v = Curves.easeOutCubic.transform(_c.value);
+          return Opacity(
+            opacity: v,
+            child: Transform.translate(offset: Offset(0, (1 - v) * 16), child: child),
+          );
+        },
+      );
 }
