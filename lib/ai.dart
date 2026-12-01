@@ -101,6 +101,10 @@ YALNIZ bu JSON formatında cavab ver, başqa heç nə yazma:
     );
     final body = utf8.decode(r.bodyBytes);
     if (r.statusCode != 200) {
+      if (body.contains('credit balance')) {
+        throw Exception('Anthropic balansı bitib. console.anthropic.com → Billing → Buy credits.');
+      }
+      if (r.statusCode == 401) throw Exception('API açarı səhvdir. Ayarlarda yenisini yaz.');
       throw Exception('AI xətası ${r.statusCode}: ${body.length > 300 ? body.substring(0, 300) : body}');
     }
     final j = jsonDecode(body) as Map<String, dynamic>;

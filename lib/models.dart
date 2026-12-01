@@ -48,6 +48,49 @@ class Listing {
       (median == null || median == 0) ? null : 1 - price / median!;
 
   String get uid => '${source.name}:$id';
+
+  Map<String, dynamic> toJson() => {
+        'source': source.name,
+        'id': id,
+        'title': title,
+        'price': price,
+        'url': url,
+        'isShop': isShop,
+        'city': city,
+        'updatedAt': updatedAt?.toIso8601String(),
+        'thumb': thumb,
+        'description': description,
+        'photos': photos,
+        'sim': sim,
+        'modelKey': modelKey,
+        'median': median,
+        'redFlags': redFlags,
+        'warnings': warnings,
+      };
+
+  static Listing fromJson(Map<String, dynamic> j) {
+    List<String> list(String k) =>
+        ((j[k] as List?) ?? const []).map((e) => '$e').toList();
+    final l = Listing(
+      source: Source.values.byName(j['source'] as String),
+      id: '${j['id']}',
+      title: (j['title'] as String?) ?? '',
+      price: (j['price'] as num?)?.toInt() ?? 0,
+      url: (j['url'] as String?) ?? '',
+      isShop: (j['isShop'] as bool?) ?? false,
+      city: (j['city'] as String?) ?? '',
+      updatedAt: DateTime.tryParse((j['updatedAt'] as String?) ?? ''),
+      thumb: j['thumb'] as String?,
+      description: j['description'] as String?,
+      photos: list('photos'),
+      sim: j['sim'] as String?,
+    );
+    l.modelKey = j['modelKey'] as String?;
+    l.median = (j['median'] as num?)?.toDouble();
+    l.redFlags = list('redFlags');
+    l.warnings = list('warnings');
+    return l;
+  }
 }
 
 class SearchFilters {
