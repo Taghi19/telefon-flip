@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../favorites.dart';
 import '../models.dart';
 import '../search_service.dart';
+import '../ui.dart';
 import 'detail_screen.dart';
 
 String ago(DateTime? t) {
@@ -12,6 +14,21 @@ String ago(DateTime? t) {
   return '${d.inDays} gün əvvəl';
 }
 
+class GlassBackButton extends StatelessWidget {
+  const GlassBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => Navigator.of(context).maybePop(),
+        child: const Glass(
+          blur: true,
+          radius: 16,
+          padding: EdgeInsets.all(10),
+          child: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.text),
+        ),
+      );
+}
+
 class ResultsScreen extends StatelessWidget {
   const ResultsScreen({super.key, required this.result});
   final SearchResult result;
@@ -19,59 +36,88 @@ class ResultsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = result.items;
+    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text('${items.length} uyğun elan')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Text(
-              '${result.scanned} elana baxıldı'
-              '${result.errors.isEmpty ? '' : '\n⚠️ ${result.errors.join('\n⚠️ ')}'}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          Expanded(
-            child: items.isEmpty
-                ? const Center(child: Text('Uyğun elan tapılmadı.\nFiltrləri genişləndir.', textAlign: TextAlign.center))
-                : ListView.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) => _ListingTile(l: items[i]),
+      body: ListView.builder(
+        padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+        itemCount: items.length + 1,
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: FadeSlideIn(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const GlassBackButton(),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: items.length.toDouble()),
+                        duration: const Duration(milliseconds: 900),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, v, _) => GradientText('${v.round()} uyğun elan',
+                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+                      ),
+                      Text(
+                        '${result.scanned} elana baxıldı',
+                        style: const TextStyle(color: AppColors.muted),
+                      ),
+                      for (final e in result.errors)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Pill(e, color: AppColors.orange, icon: Icons.warning_amber_rounded),
+                        ),
+                      if (items.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 40),
+                          child: Text('Uyğun elan tapılmadı.\nFiltrləri genişləndir.',
+                              style: TextStyle(color: AppColors.muted)),
+                        ),
+                    ]),
                   ),
-          ),
-        ],
+                ]),
+              ),
+            );
+          }
+          final l = items[i - 1];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: FadeSlideIn(
+              delay: Duration(milliseconds: 70 * (i < 10 ? i : 2)),
+              child: ListingCard(l: l),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-class _ListingTile extends StatelessWidget {
-  const _ListingTile({required this.l});
+/// Elan kartı — 3D əyilir, şəkil Hero ilə detala uçur, ürəklə saxlanılır.
+class ListingCard extends StatelessWidget {
+  const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra});
   final Listing l;
+  final String heroPrefix;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final d = l.discount;
-    return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => DetailScreen(listing: l)),
-      ),
-      child: Padding(
+    final good = d != null && d > .1;
+    return Tilt3D(
+      onTap: () => Navigator.of(context).push(fadeScaleRoute(DetailScreen(listing: l, heroTag: '$heroPrefix${l.uid}'))),
+      child: Glass(
         padding: const EdgeInsets.all(12),
+        glow: good ? AppColors.violet : null,
+        borderColor: good ? fade(AppColors.violet, .45) : null,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 84,
-                height: 84,
-                child: l.thumb == null
-                    ? Container(color: cs.surfaceContainerHighest, child: const Icon(Icons.phone_iphone))
-                    : Image.network(l.thumb!, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
+            Hero(
+              tag: '$heroPrefix${l.uid}',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(width: 96, height: 96, child: netImage(l.thumb)),
               ),
             ),
             const SizedBox(width: 12),
@@ -79,38 +125,68 @@ class _ListingTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l.modelKey ?? l.title,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Row(children: [
-                    Text('${l.price} ₼',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: cs.primary)),
-                    const SizedBox(width: 8),
-                    if (l.median != null)
-                      Text('orta ~${l.median!.round()} ₼', style: Theme.of(context).textTheme.bodySmall),
-                    const Spacer(),
-                    if (d != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: d > 0 ? Colors.green.withOpacity(.15) : cs.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text('${d > 0 ? '−' : '+'}${(d.abs() * 100).round()}%',
-                            style: TextStyle(color: d > 0 ? Colors.green.shade700 : null, fontWeight: FontWeight.bold)),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Text(l.modelKey ?? l.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    ),
+                    ListenableBuilder(
+                      listenable: Favorites.instance,
+                      builder: (context, _) => HeartButton(
+                        size: 22,
+                        saved: Favorites.instance.isSaved(l),
+                        onTap: () async {
+                          final s = await Favorites.instance.toggle(l);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(SnackBar(
+                                  duration: const Duration(milliseconds: 1200),
+                                  content: Text(s ? '💜 Saxlanıldı' : 'Silindi')));
+                          }
+                        },
                       ),
+                    ),
                   ]),
                   const SizedBox(height: 2),
-                  Text('${l.source.label} · ${l.city} · ${ago(l.updatedAt)}',
-                      style: Theme.of(context).textTheme.bodySmall),
+                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                    GradientText('${l.price} ₼',
+                        style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                    const SizedBox(width: 8),
+                    if (l.median != null)
+                      Flexible(
+                        child: Text('~${l.median!.round()} ₼',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: AppColors.muted, decoration: TextDecoration.lineThrough, fontSize: 13)),
+                      ),
+                    const Spacer(),
+                    if (d != null) DiscountBadge(d),
+                  ]),
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    Icon(l.source == Source.tapaz ? Icons.storefront_rounded : Icons.local_offer_rounded,
+                        size: 13, color: AppColors.muted),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        [l.source.label, if (l.city.isNotEmpty) l.city, ago(l.updatedAt)].join(' · '),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      ),
+                    ),
+                  ]),
                   if (l.redFlags.isNotEmpty || l.warnings.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(top: 6),
                       child: Wrap(spacing: 4, runSpacing: 4, children: [
-                        for (final r in l.redFlags) _tag(r, Colors.red),
-                        for (final w in l.warnings) _tag(w, Colors.orange),
+                        for (final r in l.redFlags) Pill(r, color: AppColors.red),
+                        for (final w in l.warnings) Pill(w, color: AppColors.orange),
                       ]),
                     ),
+                  if (extra != null) extra!,
                 ],
               ),
             ),
@@ -119,13 +195,4 @@ class _ListingTile extends StatelessWidget {
       ),
     );
   }
-
-  Widget _tag(String s, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: c.withOpacity(.12),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(s, style: TextStyle(fontSize: 11, color: c)),
-      );
 }

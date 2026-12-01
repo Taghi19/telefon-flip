@@ -4,14 +4,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../ai.dart';
 import '../analysis.dart';
+import '../favorites.dart';
 import '../models.dart';
 import '../settings.dart';
 import '../sources.dart';
-import 'results_screen.dart' show ago;
+import '../ui.dart';
+import 'results_screen.dart' show ago, GlassBackButton;
 
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, required this.listing});
+  const DetailScreen({super.key, required this.listing, required this.heroTag});
   final Listing listing;
+  final String heroTag;
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -23,6 +26,7 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _aiBusy = false;
   AiVerdict? _verdict;
   String? _aiError;
+  int _page = 0;
 
   @override
   void initState() {
@@ -55,114 +59,252 @@ class _DetailScreenState extends State<DetailScreen> {
       final v = await AiAdvisor(apiKey: key, model: await AppSettings.model()).evaluate(l);
       if (mounted) setState(() => _verdict = v);
     } catch (e) {
-      if (mounted) setState(() => _aiError = '$e');
+      if (mounted) setState(() => _aiError = '$e'.replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _aiBusy = false);
     }
   }
 
   void _openPhoto(int i) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(
+    Navigator.of(context).push(PageRouteBuilder(
+      opaque: false,
+      barrierColor: Colors.black,
+      pageBuilder: (_, __, ___) => Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
-        body: PageView(
-          controller: PageController(initialPage: i),
-          children: [
-            for (final u in l.photos)
-              InteractiveViewer(maxScale: 5, child: Center(child: Image.network(u))),
-          ],
-        ),
+        body: Stack(children: [
+          PageView(
+            controller: PageController(initialPage: i),
+            children: [
+              for (final u in l.photos)
+                InteractiveViewer(maxScale: 5, child: Center(child: Image.network(u))),
+            ],
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            left: 16,
+            child: const GlassBackButton(),
+          ),
+        ]),
       ),
+      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
     ));
   }
 
+  Widget _circleBtn(Widget child, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Glass(blur: true, radius: 16, padding: const EdgeInsets.all(10), child: child),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final d = l.discount;
+    final top = MediaQuery.paddingOf(context).top;
+    final photos = l.photos;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l.modelKey ?? 'Elan'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.open_in_new),
-            onPressed: () => launchUrl(Uri.parse(l.url), mode: LaunchMode.externalApplication),
-          ),
-        ],
-      ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: EdgeInsets.zero,
         children: [
-          if (l.photos.isNotEmpty)
-            SizedBox(
-              height: 300,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.all(8),
-                itemCount: l.photos.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => GestureDetector(
-                  onTap: () => _openPhoto(i),
+          // ── Şəkil qalereyası ──
+          SizedBox(
+            height: 380 + top,
+            child: Stack(children: [
+              Positioned.fill(
+                child: Hero(
+                  tag: widget.heroTag,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(l.photos[i], fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox(width: 200, child: Icon(Icons.broken_image))),
+                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+                    child: photos.isEmpty
+                        ? Stack(fit: StackFit.expand, children: [
+                            netImage(l.thumb),
+                            if (_loading) const Center(child: CircularProgressIndicator()),
+                          ])
+                        : PageView.builder(
+                            itemCount: photos.length,
+                            onPageChanged: (i) => setState(() => _page = i),
+                            itemBuilder: (_, i) => GestureDetector(
+                              onTap: () => _openPhoto(i),
+                              child: Stack(fit: StackFit.expand, children: [
+                                if (i == 0) netImage(l.thumb),
+                                netImage(photos[i]),
+                              ]),
+                            ),
+                          ),
                   ),
                 ),
               ),
-            )
-          else if (_loading)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.title, style: tt.titleMedium),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Text('${l.price} ₼', style: tt.headlineSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 12),
-                  if (l.median != null) Text('orta ~${l.median!.round()} ₼'),
-                  if (d != null) ...[
-                    const SizedBox(width: 8),
-                    Text('(${d > 0 ? '−' : '+'}${(d.abs() * 100).round()}%)',
-                        style: TextStyle(color: d > 0 ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
-                  ],
+              // alt qaralma
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 120,
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [fade(Colors.black, 0), fade(Colors.black, .6)],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: top + 8,
+                left: 16,
+                right: 16,
+                child: Row(children: [
+                  const GlassBackButton(),
+                  const Spacer(),
+                  ListenableBuilder(
+                    listenable: Favorites.instance,
+                    builder: (context, _) => Glass(
+                      blur: true,
+                      radius: 16,
+                      padding: const EdgeInsets.all(4),
+                      child: HeartButton(
+                        saved: Favorites.instance.isSaved(l),
+                        onTap: () => Favorites.instance.toggle(l),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _circleBtn(
+                    const Icon(Icons.open_in_new_rounded, size: 20, color: AppColors.text),
+                    () => launchUrl(Uri.parse(l.url), mode: LaunchMode.externalApplication),
+                  ),
                 ]),
-                const SizedBox(height: 4),
-                Text('${l.source.label} · ${l.city} · ${ago(l.updatedAt)} · ${l.isShop ? 'mağaza' : 'şəxsi'}'
-                    '${l.sim != null && l.sim!.isNotEmpty ? ' · SIM: ${l.sim}' : ''}',
-                    style: tt.bodySmall),
-                const SizedBox(height: 12),
-                for (final r in l.redFlags)
-                  ListTile(dense: true, contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.dangerous, color: Colors.red), title: Text(r)),
-                for (final w in l.warnings)
-                  ListTile(dense: true, contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.warning_amber, color: Colors.orange), title: Text(w)),
-                const SizedBox(height: 8),
-                Text('Təsvir', style: tt.titleSmall),
-                const SizedBox(height: 4),
-                SelectableText((l.description ?? '').trim().isEmpty ? '(təsvir yoxdur)' : l.description!.trim()),
+              ),
+              if (photos.length > 1)
+                Positioned(
+                  bottom: 16,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < photos.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: i == _page ? 22 : 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            gradient: i == _page ? AppColors.accent : null,
+                            color: i == _page ? null : fade(Colors.white, .5),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── Qiymət kartı ──
+                FadeSlideIn(
+                  child: Glass(
+                    glow: (d ?? 0) > .1 ? AppColors.violet : null,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(l.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: (l.median ?? l.price.toDouble()), end: l.price.toDouble()),
+                          duration: const Duration(milliseconds: 1100),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, v, _) => GradientText('${v.round()} ₼',
+                              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)),
+                        ),
+                        const SizedBox(width: 12),
+                        if (l.median != null)
+                          Text('~${l.median!.round()} ₼',
+                              style: const TextStyle(
+                                  color: AppColors.muted, decoration: TextDecoration.lineThrough, fontSize: 15)),
+                        const Spacer(),
+                        if (d != null) DiscountBadge(d, big: true),
+                      ]),
+                      if (l.median != null && (d ?? 0) > 0) ...[
+                        const SizedBox(height: 6),
+                        Text('Bazardan ~${(l.median! - l.price).round()} ₼ ucuz',
+                            style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w600)),
+                      ],
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        Pill(l.source.label, color: AppColors.cyan, icon: Icons.public_rounded),
+                        if (l.city.isNotEmpty) Pill(l.city, color: AppColors.blue, icon: Icons.place_rounded),
+                        if (l.updatedAt != null)
+                          Pill(ago(l.updatedAt), color: AppColors.violet, icon: Icons.schedule_rounded),
+                        Pill(l.isShop ? 'mağaza' : 'şəxsi', color: AppColors.pink, icon: Icons.person_rounded),
+                        if (l.sim != null && l.sim!.isNotEmpty)
+                          Pill('SIM: ${l.sim}', color: AppColors.orange, icon: Icons.sim_card_rounded),
+                      ]),
+                    ]),
+                  ),
+                ),
+                if (l.redFlags.isNotEmpty || l.warnings.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 80),
+                    child: Glass(
+                      borderColor: fade(l.redFlags.isNotEmpty ? AppColors.red : AppColors.orange, .5),
+                      glow: l.redFlags.isNotEmpty ? AppColors.red : null,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final r in l.redFlags) _flagRow(Icons.dangerous_rounded, r, AppColors.red),
+                        for (final w in l.warnings) _flagRow(Icons.warning_amber_rounded, w, AppColors.orange),
+                      ]),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 140),
+                  child: Glass(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Təsvir', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      const SizedBox(height: 8),
+                      SelectableText(
+                        (l.description ?? '').trim().isEmpty ? '(təsvir yoxdur)' : l.description!.trim(),
+                        style: const TextStyle(height: 1.45, color: AppColors.text),
+                      ),
+                    ]),
+                  ),
+                ),
                 const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: _aiBusy ? null : _askAi,
-                  icon: _aiBusy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.auto_awesome),
-                  label: Text(_aiBusy ? 'AI şəkillərə baxır...' : 'AI: alım, yoxsa yox?'),
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 200),
+                  child: GradientButton(
+                    label: _aiBusy ? 'AI şəkillərə baxır...' : 'AI: alım, yoxsa yox?',
+                    icon: Icons.auto_awesome_rounded,
+                    loading: _aiBusy,
+                    onTap: _askAi,
+                  ),
                 ),
                 if (_aiError != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(_aiError!, style: const TextStyle(color: Colors.red)),
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Glass(
+                      borderColor: fade(AppColors.red, .5),
+                      child: Text(_aiError!, style: const TextStyle(color: AppColors.red)),
+                    ),
                   ),
-                if (_verdict != null) _VerdictCard(v: _verdict!),
-                const SizedBox(height: 12),
-                const _Checklist(),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 500),
+                  transitionBuilder: (c, a) => FadeTransition(
+                    opacity: a,
+                    child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(a), child: c),
+                  ),
+                  child: _verdict == null ? const SizedBox.shrink() : _VerdictCard(v: _verdict!),
+                ),
+                const SizedBox(height: 14),
+                const FadeSlideIn(delay: Duration(milliseconds: 260), child: _Checklist()),
               ],
             ),
           ),
@@ -170,6 +312,15 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
     );
   }
+
+  Widget _flagRow(IconData icon, String text, Color c) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Icon(icon, color: c, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: TextStyle(color: c, fontWeight: FontWeight.w600))),
+        ]),
+      );
 }
 
 class _VerdictCard extends StatelessWidget {
@@ -178,53 +329,103 @@ class _VerdictCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (v.verdict) {
-      'AL' => Colors.green,
-      'ALMA' => Colors.red,
-      _ => Colors.orange,
+    final (color, icon, label) = switch (v.verdict) {
+      'AL' => (AppColors.green, Icons.check_circle_rounded, 'AL'),
+      'ALMA' => (AppColors.red, Icons.cancel_rounded, 'ALMA'),
+      _ => (AppColors.orange, Icons.help_rounded, 'YOXLA'),
     };
-    final tt = Theme.of(context).textTheme;
-    return Card(
-      margin: const EdgeInsets.only(top: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
+    const h = TextStyle(fontWeight: FontWeight.w700, fontSize: 15);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Glass(
+        glow: color,
+        borderColor: fade(color, .55),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-                child: Text(v.verdict, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.elasticOut,
+                builder: (context, s, child) => Transform.scale(scale: s, child: child),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [color, fade(color, .7)]),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [BoxShadow(color: fade(color, .6), blurRadius: 18)],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, color: Colors.white, size: 20),
+                    const SizedBox(width: 6),
+                    Text(label,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                  ]),
+                ),
               ),
-              const SizedBox(width: 10),
-              if (v.maxPrice != null) Text('maks: ${v.maxPrice} ₼'),
-              if (v.resalePrice != null) Text('  ·  satış: ~${v.resalePrice} ₼'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (v.maxPrice != null)
+                    Text('Maks alış: ${v.maxPrice} ₼', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (v.resalePrice != null)
+                    Text('Satış: ~${v.resalePrice} ₼', style: const TextStyle(color: AppColors.muted)),
+                ]),
+              ),
             ]),
-            const SizedBox(height: 8),
-            Text(v.summary),
+            const SizedBox(height: 12),
+            Text(v.summary, style: const TextStyle(height: 1.4)),
             if (v.reasons.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              for (final r in v.reasons) Text('• $r'),
+              const SizedBox(height: 10),
+              for (final r in v.reasons)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.circle, size: 7, color: color),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(r)),
+                  ]),
+                ),
             ],
             if (v.questions.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text('Satıcıdan soruş / istə:', style: tt.titleSmall),
-              for (final q in v.questions) Text('• $q'),
+              const SizedBox(height: 12),
+              const Text('Satıcıdan soruş / istə', style: h),
+              const SizedBox(height: 6),
+              for (final q in v.questions)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.help_outline_rounded, size: 16, color: AppColors.cyan),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(q)),
+                  ]),
+                ),
             ],
             if (v.sellerMessage != null && v.sellerMessage!.trim().isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text('Satıcıya mesaj:', style: tt.titleSmall),
-              const SizedBox(height: 4),
-              SelectableText(v.sellerMessage!),
-              TextButton.icon(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: v.sellerMessage!));
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(const SnackBar(content: Text('Kopyalandı')));
-                },
-                icon: const Icon(Icons.copy, size: 18),
-                label: const Text('Kopyala'),
+              const SizedBox(height: 12),
+              const Text('Satıcıya mesaj', style: h),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: fade(Colors.white, .06),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: SelectableText(v.sellerMessage!),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: GestureDetector(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: v.sellerMessage!));
+                    HapticFeedback.lightImpact();
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı')));
+                  },
+                  child: const Pill('Kopyala', color: AppColors.cyan, icon: Icons.copy_rounded),
+                ),
               ),
             ],
           ],
@@ -234,29 +435,93 @@ class _VerdictCard extends StatelessWidget {
   }
 }
 
-class _Checklist extends StatelessWidget {
+class _Checklist extends StatefulWidget {
   const _Checklist();
 
   @override
+  State<_Checklist> createState() => _ChecklistState();
+}
+
+class _ChecklistState extends State<_Checklist> {
+  static const _items = [
+    'IMEI istə → imei.az-da yoxla (qeydiyyat, deaktiv)',
+    '"Operator kilidi": "SIM məhdudiyyəti yoxdur"',
+    'Parts & Service History: hamısı orijinal',
+    'Pil sağlamlığı ekranı',
+    'Üz-üzə görüş, beh göndərmə',
+  ];
+  final _done = <int>{};
+
+  @override
   Widget build(BuildContext context) {
-    const items = [
-      'IMEI istə → imei.az-da yoxla (qeydiyyat, deaktiv)',
-      '"Operator kilidi" ekranı: "SIM məhdudiyyəti yoxdur" olmalıdır',
-      'Parts & Service History: hamısı orijinal',
-      'Pil sağlamlığı ekranı',
-      'Üz-üzə görüş, beh göndərmə',
-    ];
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Almadan əvvəl', style: Theme.of(context).textTheme.titleSmall),
-            for (final i in items) Text('✓ $i'),
-          ],
-        ),
+    final progress = _done.length / _items.length;
+    return Glass(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Expanded(
+              child: Text('Almadan əvvəl yoxla', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            ),
+            Text('${_done.length}/${_items.length}', style: const TextStyle(color: AppColors.muted)),
+          ]),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: progress),
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => Stack(children: [
+                Container(height: 6, color: fade(Colors.white, .08)),
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: v,
+                  child: Container(height: 6, decoration: const BoxDecoration(gradient: AppColors.accent)),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < _items.length; i++)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _done.contains(i) ? _done.remove(i) : _done.add(i));
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutBack,
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: _done.contains(i) ? AppColors.accent : null,
+                      border: Border.all(color: _done.contains(i) ? Colors.transparent : AppColors.muted),
+                    ),
+                    child: _done.contains(i)
+                        ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 250),
+                      style: TextStyle(
+                        color: _done.contains(i) ? AppColors.muted : AppColors.text,
+                        decoration: _done.contains(i) ? TextDecoration.lineThrough : null,
+                      ),
+                      child: Text(_items[i]),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+        ],
       ),
     );
   }
