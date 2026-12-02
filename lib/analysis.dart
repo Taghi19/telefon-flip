@@ -222,3 +222,21 @@ bool matchesFilters(Listing l, SearchFilters f) {
   if (f.minDiscount > 0 && (d == null || d * 100 < f.minDiscount)) return false;
   return true;
 }
+
+
+/// Fırıldaq ehtimalı: bazardan çox ucuz + WhatsApp/şablon mətn.
+void scamCheck(Listing l) {
+  final d = l.discount;
+  if (d == null) return;
+  final t = '${l.title} ${l.description ?? ''}'.toLowerCase();
+  final wa = RegExp(r'whats ?app|vats ?ap|vatsap|watsap|vatsapp|wp-?d[ae]|vatsapda|yalnız yaz|ancaq yaz|zəng etməyin|zeng etmeyin').hasMatch(t);
+  const tpl = ['zavod', 'kredit deyil', 'problemi yox', 'prablemi yox', 'ideal', 'heç bir', 'hec bir', 'cızıq belə', 'ciziq bele', 'karobka', 'qutusu var'];
+  final tplHits = tpl.where(t.contains).length;
+  String? flag;
+  if (d >= .5) {
+    flag = 'Fırıldaq ehtimalı: bazardan ${(d * 100).round()}% ucuz';
+  } else if (d >= .35 && (wa || tplHits >= 3)) {
+    flag = 'Fırıldaq ehtimalı: çox ucuz + ${wa ? 'yalnız WhatsApp' : 'şablon mətn'}';
+  }
+  if (flag != null && !l.redFlags.any((r) => r.startsWith('Fırıldaq'))) l.redFlags.add(flag);
+}
