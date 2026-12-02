@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analysis.dart' show parseModel;
+import 'models.dart';
 import 'sources.dart' show TapAz;
 
 // ───────────────────────── Kataloq ─────────────────────────
@@ -39,7 +40,26 @@ class CatalogItem {
 
   String get id => name.toLowerCase();
 
-  bool get isIphone => name.startsWith('iPhone');
+  bool get isIphone => name.startsWith('iPhone') && !name.endsWith('★') && must.contains('iphone');
+
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'query': query, 'kg': kg, 'must': must, 'not': not, 'phone': phone, 'minPrice': minPrice};
+  static CatalogItem fromJson(Map<String, dynamic> j) => CatalogItem(
+        j['name'] as String,
+        j['query'] as String,
+        (j['kg'] as num).toDouble(),
+        must: ((j['must'] as List?) ?? const []).cast<String>(),
+        not: ((j['not'] as List?) ?? const []).cast<String>(),
+        phone: (j['phone'] as bool?) ?? false,
+        minPrice: (j['minPrice'] as num?)?.toInt() ?? 40,
+      );
+
+  /// İstifadəçinin yazdığı addan sadə kataloq elementi.
+  static CatalogItem custom({required String name, required double kg, required bool phone, int minPrice = 40}) {
+    final words = name.toLowerCase().split(RegExp(r'\s+')).where((w) => w.length > 1).toList();
+    return CatalogItem('$name ★', name.toLowerCase(), kg,
+        must: [for (final w in words) RegExp.escape(w)], phone: phone, minPrice: minPrice);
+  }
 }
 
 /// Aksesuar/ehtiyat hissə/problemli elanları çıxarmaq üçün ümumi qara siyahı.
@@ -91,7 +111,10 @@ List<CatalogItem> _iphones() {
   return out;
 }
 
-final List<CatalogItem> catalog = [
+/// Bütün kataloq: hazır + istifadəçinin əlavə etdikləri.
+List<CatalogItem> get catalog => [...builtinCatalog, ...BidStore.instance.custom];
+
+final List<CatalogItem> builtinCatalog = [
   ..._iphones(),
   // MacBook
   const CatalogItem('MacBook Air M1', 'macbook air m1', 2.2, must: ['macbook', 'air', '\\bm1\\b'], minPrice: 400),
@@ -232,19 +255,31 @@ BidResult maxBid({required double resaleAzn, required double kg, required bool p
 // ───────────────────────── Bazar qiymətləri (keş) ─────────────────────────
 
 class MarketPrice {
-  MarketPrice({required this.median, required this.low, required this.count, required this.updated});
+  MarketPrice({required this.median, required this.low, required this.count, required this.updated, this.ads = const []});
   final double median;
   final double low; // 25-ci faiz — "tez satılan" qiymət
   final int count;
   final DateTime updated;
 
-  Map<String, dynamic> toJson() =>
-      {'m': median, 'l': low, 'c': count, 'u': updated.toIso8601String()};
+  /// Hesablamaya daxil olan elanlar (ucuzdan bahaya)
+  final List<Listing> ads;
+
+  Map<String, dynamic> toJson() => {
+        'm': median,
+        'l': low,
+        'c': count,
+        'u': updated.toIso8601String(),
+        'a': [for (final l in ads) l.toJson()],
+      };
   static MarketPrice fromJson(Map<String, dynamic> j) => MarketPrice(
         median: (j['m'] as num).toDouble(),
         low: (j['l'] as num).toDouble(),
         count: j['c'] as int,
         updated: DateTime.tryParse(j['u'] as String? ?? '') ?? DateTime(2000),
+        ads: [
+          for (final a in (j['a'] as List? ?? const []))
+            Listing.fromJson(a as Map<String, dynamic>)
+        ],
       );
 }
 
@@ -254,6 +289,16 @@ class BidStore {
 
   final Map<String, MarketPrice> prices = {};
   BidSettings settings = BidSettings();
+
+  /// İstifadəçinin əlavə etdiyi modellər
+  final List<CatalogItem> custom = [];
+
+  /// Satış sürəti izləmə: model → (elan id → ilk görülmə), satılma müddətləri (gün)
+  final Map<String, Map<String, int>> _seen = {};
+  final Map<String, List<double>> _soldDays = {};
+
+  /// Qiymət tarixçəsi: model → [(gün, median)]
+  final Map<String, List<(int, double)>> history = {};
   DateTime? lastRefresh;
   bool _loaded = false;
 
@@ -271,8 +316,94 @@ class BidStore {
       final st = p.getString('bid_settings_v1');
       if (st != null) settings = BidSettings.fromJson(jsonDecode(st) as Map<String, dynamic>);
       lastRefresh = DateTime.tryParse(p.getString('bid_last') ?? '');
+      final c = p.getString('bid_custom_v1');
+      if (c != null) {
+        custom.addAll((jsonDecode(c) as List).map((e) => CatalogItem.fromJson(e as Map<String, dynamic>)));
+      }
+      final t = p.getString('bid_track_v1');
+      if (t != null) {
+        (jsonDecode(t) as Map<String, dynamic>).forEach((k, v) {
+          final m = v as Map<String, dynamic>;
+          _seen[k] = (m['s'] as Map<String, dynamic>).map((a, b) => MapEntry(a, (b as num).toInt()));
+          _soldDays[k] = ((m['d'] as List?) ?? const []).map((e) => (e as num).toDouble()).toList();
+        });
+      }
+      final h = p.getString('bid_hist_v1');
+      if (h != null) {
+        (jsonDecode(h) as Map<String, dynamic>).forEach((k, v) {
+          history[k] = [for (final e in v as List) ((e[0] as num).toInt(), (e[1] as num).toDouble())];
+        });
+      }
     } catch (_) {}
   }
+
+  // ── Xüsusi modellər ──
+  Future<void> addCustom(CatalogItem it) async {
+    custom.removeWhere((e) => e.id == it.id);
+    custom.add(it);
+    await _saveCustom();
+  }
+
+  Future<void> removeCustom(CatalogItem it) async {
+    custom.removeWhere((e) => e.id == it.id);
+    prices.remove(it.id);
+    await _saveCustom();
+    await _savePrices();
+  }
+
+  Future<void> _saveCustom() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('bid_custom_v1', jsonEncode([for (final c in custom) c.toJson()]));
+  }
+
+  // ── Satış sürəti + tarixçə ──
+  void _record(CatalogItem it, MarketPrice mp) {
+    prices[it.id] = mp;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final seen = _seen.putIfAbsent(it.id, () => {});
+    final cur = {for (final l in mp.ads) l.id};
+    final wasTracked = seen.isNotEmpty;
+    final gone = seen.keys.where((id) => !cur.contains(id)).toList();
+    final sold = _soldDays.putIfAbsent(it.id, () => []);
+    for (final id in gone) {
+      final days = (now - seen[id]!) / 86400000;
+      if (wasTracked && days >= .05 && days <= 60) sold.add(days);
+      seen.remove(id);
+    }
+    if (sold.length > 40) sold.removeRange(0, sold.length - 40);
+    for (final id in cur) {
+      seen.putIfAbsent(id, () => now);
+    }
+    final day = now ~/ 86400000;
+    final h = history.putIfAbsent(it.id, () => []);
+    if (h.isNotEmpty && h.last.$1 == day) h.removeLast();
+    h.add((day, mp.median));
+    if (h.length > 90) h.removeRange(0, h.length - 90);
+  }
+
+  /// Orta satılma müddəti (gün) — ən az 3 müşahidə olmalıdır.
+  (double, int)? sellSpeed(CatalogItem it) {
+    final d = _soldDays[it.id];
+    if (d == null || d.length < 3) return null;
+    final s = [...d]..sort();
+    return (s[s.length ~/ 2], s.length);
+  }
+
+  Future<void> _saveTrack() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(
+        'bid_track_v1',
+        jsonEncode({
+          for (final k in _seen.keys) k: {'s': _seen[k], 'd': _soldDays[k] ?? []}
+        }));
+    await p.setString(
+        'bid_hist_v1',
+        jsonEncode({
+          for (final e in history.entries) e.key: [for (final x in e.value) [x.$1, x.$2]]
+        }));
+  }
+
+  bool get isStale => lastRefresh == null || DateTime.now().difference(lastRefresh!) > const Duration(hours: 12);
 
   Future<void> saveSettings() async {
     final p = await SharedPreferences.getInstance();
@@ -294,11 +425,10 @@ class BidStore {
     // 1) iPhone-lar: Telefonlar kateqoriyasından son ~600 elan, modelə görə qruplaşdır
     try {
       final ads = await TapAz.search(onlyPrivate: false, pages: 12);
-      final rows = [for (final l in ads) (l.title, l.price, l.isShop)];
       for (final it in iphones) {
-        final mp = _stats(rows.where((r) => _iphoneMatch(it, r.$1)).toList(), it.minPrice);
+        final mp = _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
         if (mp != null) {
-          prices[it.id] = mp;
+          _record(it, mp);
           ok++;
         }
       }
@@ -312,7 +442,7 @@ class BidStore {
         try {
           final mp = await fetchPrice(it);
           if (mp != null) {
-            prices[it.id] = mp;
+            _record(it, mp);
             ok++;
           }
         } catch (_) {}
@@ -322,6 +452,7 @@ class BidStore {
     }
     lastRefresh = DateTime.now();
     await _savePrices();
+    await _saveTrack();
     return ok;
   }
 
@@ -329,8 +460,9 @@ class BidStore {
   Future<MarketPrice?> refreshOne(CatalogItem it) async {
     final mp = await fetchPrice(it);
     if (mp != null) {
-      prices[it.id] = mp;
+      _record(it, mp);
       await _savePrices();
+      await _saveTrack();
     }
     return mp;
   }
@@ -346,14 +478,14 @@ const _q = r'''
 query GetAdSearch($keywords: String, $first: Int, $after: String, $source: SourceEnum!, $filters: AdFilterInput) {
   adSearch(keywords: $keywords, source: $source, filters: $filters) {
     ads(first: $first, after: $after) {
-      nodes { title price shop { id } }
+      nodes { title price updatedAt region path legacyResourceId shop { id } photo { url } }
       pageInfo { endCursor hasNextPage }
     }
   }
 }''';
 
-Future<List<(String, int, bool)>> _search(String keywords, {int pages = 2, int? minPrice}) async {
-  final out = <(String, int, bool)>[];
+Future<List<Listing>> _search(String keywords, {int pages = 2, int? minPrice}) async {
+  final out = <Listing>[];
   String? after;
   var useFilters = true;
   for (var p = 0; p < pages; p++) {
@@ -391,7 +523,17 @@ Future<List<(String, int, bool)>> _search(String keywords, {int pages = 2, int? 
       throw Exception('tap.az cavabı boş');
     }
     for (final a in ads['nodes'] as List) {
-      out.add(((a['title'] ?? '') as String, ((a['price'] ?? 0) as num).round(), a['shop'] != null));
+      out.add(Listing(
+        source: Source.tapaz,
+        id: '${a['legacyResourceId']}',
+        title: (a['title'] ?? '') as String,
+        price: ((a['price'] ?? 0) as num).round(),
+        url: 'https://tap.az${a['path'] ?? ''}',
+        isShop: a['shop'] != null,
+        city: (a['region'] ?? '') as String,
+        updatedAt: DateTime.tryParse((a['updatedAt'] ?? '') as String),
+        thumb: a['photo']?['url'] as String?,
+      ));
     }
     final pi = ads['pageInfo'];
     if (pi == null || pi['hasNextPage'] != true) break;
@@ -425,31 +567,41 @@ bool _iphoneMatch(CatalogItem it, String title) {
   return pm != null && pm.key == it.name;
 }
 
-MarketPrice? _stats(List<(String, int, bool)> rows, int minPrice) {
+MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
+  final seen = <String>{};
+  rows = rows.where((l) => l.price >= it.minPrice && seen.add(l.id)).toList();
   // Şəxsi satıcılar əsasdır; azdırsa mağazaları da qat
-  var prices = rows.where((a) => !a.$3 && a.$2 >= minPrice).map((a) => a.$2).toList();
-  if (prices.length < 4) prices = rows.where((a) => a.$2 >= minPrice).map((a) => a.$2).toList();
-  if (prices.length < 3) return null;
-  prices.sort();
+  var use = rows.where((l) => !l.isShop).toList();
+  if (use.length < 4) use = rows;
+  if (use.length < 3) return null;
+  final sorted = use.map((l) => l.price).toList()..sort();
   // Kənar qiymətləri at: median-ın 0.55x-dən aşağı və 1.8x-dən yuxarı
-  final m0 = _pct(prices, .5);
-  prices = prices.where((p) => p >= m0 * .55 && p <= m0 * 1.8).toList();
-  if (prices.length < 3) return null;
+  final m0 = _pct(sorted, .5);
+  use = use.where((l) => l.price >= m0 * .55 && l.price <= m0 * 1.8).toList()
+    ..sort((a, b) => a.price.compareTo(b.price));
+  if (use.length < 3) return null;
+  final prices = use.map((l) => l.price).toList();
+  final median = _pct(prices, .5);
+  for (final l in use) {
+    l.median = median;
+    l.modelKey = it.name;
+  }
   return MarketPrice(
-    median: _pct(prices, .5),
+    median: median,
     low: _pct(prices, .25),
-    count: prices.length,
+    count: use.length,
     updated: DateTime.now(),
+    ads: use,
   );
 }
 
 Future<MarketPrice?> fetchPrice(CatalogItem it) async {
   if (it.isIphone) {
     final ads = await TapAz.search(keywords: it.query, onlyPrivate: false, pages: 3);
-    return _stats([for (final l in ads) if (_iphoneMatch(it, l.title)) (l.title, l.price, l.isShop)], it.minPrice);
+    return _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
   }
   final ads = await _search(it.query, minPrice: it.minPrice);
-  return _stats(ads.where((a) => _matches(it, a.$1)).toList(), it.minPrice);
+  return _stats(it, ads.where((l) => _matches(it, l.title)).toList());
 }
 
 /// Sürətli axtarış: "14 pro 256", "mba m2", "ps5" kimi yazılışları tanıyır.
@@ -487,4 +639,50 @@ List<CatalogItem> searchCatalog(String q) {
   }
   res.sort((a, b) => b.$2.compareTo(a.$2));
   return res.map((e) => e.$1).toList();
+}
+
+
+/// eBay (və ya istənilən) başlıqdan kataloq modelini tap.
+CatalogItem? matchTitle(String title) {
+  final pm = parseModel(title);
+  if (pm != null && pm.storage.isNotEmpty) {
+    for (final it in catalog) {
+      if (it.isIphone && it.name == pm.key) return it;
+    }
+  }
+  CatalogItem? best;
+  var bestLen = 0;
+  for (final it in catalog) {
+    if (it.isIphone) continue;
+    final t = ' ${title.toLowerCase()} ';
+    var ok = true;
+    for (final m in it.must) {
+      if (!RegExp(m).hasMatch(t)) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+    for (final n in it.not) {
+      if (RegExp('\\b${RegExp.escape(n)}\\b').hasMatch(t)) ok = false;
+    }
+    if (ok && it.must.length > bestLen) {
+      best = it;
+      bestLen = it.must.length;
+    }
+  }
+  return best;
+}
+
+/// eBay linkindən başlığı çək (telefonun öz internetiylə).
+Future<String?> fetchPageTitle(String url) async {
+  try {
+    final r = await http.get(Uri.parse(url.trim()), headers: {'user-agent': _ua}).timeout(const Duration(seconds: 8));
+    final html = utf8.decode(r.bodyBytes, allowMalformed: true);
+    final og = RegExp(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"').firstMatch(html);
+    final t = og?.group(1) ?? RegExp(r'<title>([^<]+)</title>').firstMatch(html)?.group(1);
+    return t?.replaceAll(RegExp(r'\s*\|\s*eBay.*$'), '').replaceAll('&amp;', '&').trim();
+  } catch (_) {
+    return null;
+  }
 }
