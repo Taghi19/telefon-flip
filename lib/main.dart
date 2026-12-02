@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'favorites.dart';
 import 'screens/bid_screen.dart';
+import 'screens/journal_screen.dart';
 import 'screens/saved_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
@@ -42,12 +43,13 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  static const _pages = [SearchScreen(), BidScreen(), SavedScreen(), SettingsScreen()];
+  static const _pages = [SearchScreen(), BidScreen(), SavedScreen(), JournalScreen(), SettingsScreen()];
 
   static const _tabs = [
     (Icons.search_rounded, 'Axtarış'),
     (Icons.gavel_rounded, 'Bid'),
     (Icons.favorite_rounded, 'Saxlanılan'),
+    (Icons.receipt_long_rounded, 'Jurnal'),
     (Icons.tune_rounded, 'Ayarlar'),
   ];
 
@@ -156,11 +158,11 @@ class _NavItem extends StatelessWidget {
         AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 250),
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 10.5,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active ? Colors.white : AppColors.muted,
           ),
-          child: Text(label),
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
         ),
       ],
     );
