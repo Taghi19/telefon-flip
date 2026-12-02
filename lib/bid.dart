@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analysis.dart' show parseModel;
 import 'models.dart';
-import 'sources.dart' show TapAz;
+import 'sources.dart' show TapAz, Lalafo;
 
 // ───────────────────────── Kataloq ─────────────────────────
 
@@ -424,7 +424,11 @@ class BidStore {
     final others = catalog.where((e) => !e.isIphone).toList();
     // 1) iPhone-lar: Telefonlar kateqoriyasından son ~600 elan, modelə görə qruplaşdır
     try {
-      final ads = await TapAz.search(onlyPrivate: false, pages: 12);
+      final ads = <Listing>[];
+      await Future.wait([
+        TapAz.search(onlyPrivate: false, pages: 12).then(ads.addAll).catchError((_) {}),
+        Lalafo.search(pages: 8).then(ads.addAll).catchError((_) {}),
+      ]);
       for (final it in iphones) {
         final mp = _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
         if (mp != null) {
@@ -569,7 +573,9 @@ bool _iphoneMatch(CatalogItem it, String title) {
 
 MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
   final seen = <String>{};
-  rows = rows.where((l) => l.price >= it.minPrice && seen.add(l.id)).toList();
+  String sig(Listing l) =>
+      '${l.price}|${l.title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '').padRight(24).substring(0, 24)}';
+  rows = rows.where((l) => l.price >= it.minPrice && seen.add(l.uid) && seen.add(sig(l))).toList();
   // Şəxsi satıcılar əsasdır; azdırsa mağazaları da qat
   var use = rows.where((l) => !l.isShop).toList();
   if (use.length < 4) use = rows;
@@ -596,12 +602,24 @@ MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
 }
 
 Future<MarketPrice?> fetchPrice(CatalogItem it) async {
+  final ads = <Listing>[];
   if (it.isIphone) {
-    final ads = await TapAz.search(keywords: it.query, onlyPrivate: false, pages: 3);
+    await Future.wait([
+      TapAz.search(keywords: it.query, onlyPrivate: false, pages: 3).then(ads.addAll).catchError((_) {}),
+      Lalafo.keywordSearch(it.query).then(ads.addAll).catchError((_) {}),
+    ]);
     return _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
   }
-  final ads = await _search(it.query, minPrice: it.minPrice);
-  return _stats(it, ads.where((l) => _matches(it, l.title)).toList());
+  await Future.wait([
+    _search(it.query, minPrice: it.minPrice).then(ads.addAll).catchError((_) {}),
+    Lalafo.keywordSearch(it.query).then(ads.addAll).catchError((_) {}),
+  ]);
+  // lalafo başlıqları uzundur (təsvir də daxil) — yalnız əvvəlini yoxla
+  return _stats(
+      it,
+      ads
+          .where((l) => _matches(it, l.title.length > 90 ? l.title.substring(0, 90) : l.title))
+          .toList());
 }
 
 /// Sürətli axtarış: "14 pro 256", "mba m2", "ps5" kimi yazılışları tanıyır.
