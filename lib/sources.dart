@@ -160,15 +160,20 @@ class Lalafo {
     'accept': 'application/json',
   };
 
-  static Future<List<Listing>> search({int pages = 4, DateTime? notOlderThan}) async {
+  /// Açar sözlə bütün kateqoriyalarda axtarış (Bid üçün).
+  static Future<List<Listing>> keywordSearch(String q, {int pages = 2}) =>
+      search(pages: pages, keywords: q);
+
+  static Future<List<Listing>> search({int pages = 4, DateTime? notOlderThan, String? keywords}) async {
     final out = <Listing>[];
     for (var p = 1; p <= pages; p++) {
       final uri = Uri.parse(_api).replace(queryParameters: {
         'expand': 'url',
         'page': '$p',
         'per-page': '50',
-        'category_id': '$_iphoneCategory',
-        'sort_by': 'newest',
+        if (keywords == null) 'category_id': '$_iphoneCategory',
+        if (keywords == null) 'sort_by': 'newest',
+        if (keywords != null) 'q': keywords,
       });
       final r = await http.get(uri, headers: _headers);
       if (r.statusCode != 200) throw Exception('lalafo ${r.statusCode}');
@@ -198,7 +203,7 @@ class Lalafo {
           source: Source.lalafo,
           id: '${i['id']}',
           title: (i['title'] ?? '').toString(),
-          price: ((i['price'] ?? 0) as num).round(),
+          price: ((i['price'] ?? 0) as num? ?? 0).round(),
           url: path.startsWith('http') ? path : 'https://lalafo.az$path',
           isShop: i['user']?['pro'] == true,
           city: (i['city'] ?? '').toString(),
