@@ -41,6 +41,7 @@ class _DetailScreenState extends State<DetailScreen> {
     try {
       await TapAz.loadDetails(l);
       analyzeText(l);
+      scamCheck(l);
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
