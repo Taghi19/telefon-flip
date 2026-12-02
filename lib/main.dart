@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'favorites.dart';
+import 'screens/bid_screen.dart';
 import 'screens/saved_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
@@ -41,10 +42,11 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  static const _pages = [SearchScreen(), SavedScreen(), SettingsScreen()];
+  static const _pages = [SearchScreen(), BidScreen(), SavedScreen(), SettingsScreen()];
 
   static const _tabs = [
     (Icons.search_rounded, 'Axtarış'),
+    (Icons.gavel_rounded, 'Bid'),
     (Icons.favorite_rounded, 'Saxlanılan'),
     (Icons.tune_rounded, 'Ayarlar'),
   ];
@@ -56,7 +58,7 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(
         index: _tab,
         children: [
-          for (var i = 0; i < 3; i++)
+          for (var i = 0; i < _pages.length; i++)
             TickerMode(
               enabled: i == _tab,
               child: _FadeOnShow(active: i == _tab, child: _pages[i]),
@@ -103,7 +105,7 @@ class _HomeShellState extends State<HomeShell> {
                           icon: _tabs[i].$1,
                           label: _tabs[i].$2,
                           active: i == _tab,
-                          badge: i == 1,
+                          badge: i == 2,
                         ),
                       ),
                     ),
