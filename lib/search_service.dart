@@ -75,6 +75,7 @@ class SearchService {
       final keep = List<String>.from(l.warnings);
       analyzeText(l);
       l.warnings.addAll(keep.where((w) => !l.warnings.contains(w)));
+      scamCheck(l);
     }
 
     // Açar sözlər təsvirdə də axtarılsın deyə filtri yenidən tətbiq et
