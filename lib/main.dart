@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'favorites.dart';
+import 'screens/avto_screen.dart';
 import 'screens/bid_screen.dart';
 import 'screens/journal_screen.dart';
 import 'screens/saved_screen.dart';
@@ -43,10 +44,18 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  static const _pages = [SearchScreen(), BidScreen(), SavedScreen(), JournalScreen(), SettingsScreen()];
+  static const _pages = [
+    SearchScreen(),
+    AvtoScreen(),
+    BidScreen(),
+    SavedScreen(),
+    JournalScreen(),
+    SettingsScreen(),
+  ];
 
   static const _tabs = [
-    (Icons.search_rounded, 'Axtarış'),
+    (Icons.search_rounded, 'Telefon'),
+    (Icons.directions_car_rounded, 'Avto'),
     (Icons.gavel_rounded, 'Bid'),
     (Icons.favorite_rounded, 'Saxlanılan'),
     (Icons.receipt_long_rounded, 'Jurnal'),
@@ -107,7 +116,7 @@ class _HomeShellState extends State<HomeShell> {
                           icon: _tabs[i].$1,
                           label: _tabs[i].$2,
                           active: i == _tab,
-                          badge: i == 2,
+                          badge: i == 3,
                         ),
                       ),
                     ),
