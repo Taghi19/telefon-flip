@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'car_models.dart';
+import 'car_store.dart';
 import 'turbo.dart';
 
 // ───────────────────────── Bazar ortası ─────────────────────────
@@ -154,6 +155,8 @@ class CarPriceHistory {
 
   List<List<int>> of(String id) => _data[id] ?? const [];
 
+  bool get isEmpty => _data.isEmpty;
+
   /// Yeni qiyməti yazır və elanın previousPrice/firstSeen sahələrini doldurur
   void record(CarListing l) {
     final today = _day(DateTime.now());
@@ -202,7 +205,9 @@ Future<CarSearchResult> searchCars(CarFilters f, {void Function(String)? onProgr
   computeMedians(list);
   final hist = CarPriceHistory.instance;
   await hist.load();
+  final firstEver = hist.isEmpty; // ilk axtarışda hamısı "yeni" olmasın
   for (final l in list) {
+    l.isNew = !firstEver && hist.of(l.id).isEmpty;
     hist.record(l);
     analyzeCar(l);
   }
@@ -218,8 +223,10 @@ Future<CarSearchResult> searchCars(CarFilters f, {void Function(String)? onProgr
       if (d * 100 < f.minDiscount) return false;
     }
     return true;
-  }).toList()
-    ..sort((a, b) => (b.discount ?? -1).compareTo(a.discount ?? -1));
+  }).toList();
+  // Ucuzluq filtri varsa ən ucuzdan, yoxsa turbo.az-ın sırası (ən təzə yuxarıda)
+  if (f.minDiscount > 0) filtered.sort((a, b) => (b.discount ?? -1).compareTo(a.discount ?? -1));
+  await CarStore.instance.refreshFrom(list);
 
   return CarSearchResult(filtered, list.length, errors);
 }

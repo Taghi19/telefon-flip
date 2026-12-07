@@ -47,6 +47,9 @@ class CarListing {
   String? owner;
   int? views;
 
+  /// Bu axtarışda ilk dəfə görünür (əvvəlki axtarışlarda yox idi)
+  bool isNew = false;
+
   // ── Analiz ──
   double? median;
   int sampleSize = 0;
@@ -68,6 +71,45 @@ class CarListing {
   String? get condition => props['Vəziyyəti'];
   String get make => props['Marka'] ?? title.split(' ').first;
   String get model => props['Model'] ?? title.split(' ').skip(1).join(' ');
+
+  /// Sevimlilər / son baxılanlar üçün qısa saxlama (detallar yenidən yüklənir)
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'url': url,
+        'title': title,
+        'price': price,
+        'approx': approxPrice,
+        'city': city,
+        'date': dateText,
+        'thumb': thumb,
+        'year': year,
+        'engine': engineL,
+        'km': mileageKm,
+        'salon': isSalon,
+        'order': toOrder,
+        'vinLabel': hasVinLabel,
+        'median': median,
+        'sample': sampleSize,
+      };
+
+  static CarListing fromJson(Map<String, dynamic> j) => CarListing(
+        id: '${j['id']}',
+        url: '${j['url']}',
+        title: (j['title'] as String?) ?? '',
+        price: (j['price'] as num?)?.toInt() ?? 0,
+        approxPrice: (j['approx'] as bool?) ?? false,
+        city: (j['city'] as String?) ?? '',
+        dateText: (j['date'] as String?) ?? '',
+        thumb: j['thumb'] as String?,
+        year: (j['year'] as num?)?.toInt(),
+        engineL: (j['engine'] as num?)?.toDouble(),
+        mileageKm: (j['km'] as num?)?.toInt(),
+        isSalon: (j['salon'] as bool?) ?? false,
+        toOrder: (j['order'] as bool?) ?? false,
+        hasVinLabel: (j['vinLabel'] as bool?) ?? false,
+      )
+        ..median = (j['median'] as num?)?.toDouble()
+        ..sampleSize = (j['sample'] as num?)?.toInt() ?? 0;
 
   String get subtitle => [
         if (year != null) '$year',
@@ -115,7 +157,7 @@ class CarFilters {
     this.notPainted = false,
     this.onlyPrivate = true,
     this.hideToOrder = true,
-    this.minDiscount = 10,
+    this.minDiscount = 0,
     this.pages = 5,
   })  : modelIds = modelIds ?? {},
         modelNames = modelNames ?? {};
@@ -166,7 +208,7 @@ class CarFilters {
         notPainted: (j['notPainted'] as bool?) ?? false,
         onlyPrivate: (j['onlyPrivate'] as bool?) ?? true,
         hideToOrder: (j['hideToOrder'] as bool?) ?? true,
-        minDiscount: (j['minDiscount'] as int?) ?? 10,
+        minDiscount: (j['minDiscount'] as int?) ?? 0,
         pages: (j['pages'] as int?) ?? 5,
       );
 }
