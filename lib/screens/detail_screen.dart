@@ -37,7 +37,8 @@ class _DetailScreenState extends State<DetailScreen> {
   void initState() {
     super.initState();
     RecentPhones.instance.add(l);
-    if (l.source == Source.tapaz && (l.description == null || l.photos.isEmpty)) {
+    if (l.source == Source.tapaz &&
+        (l.description == null || l.photos.isEmpty || l.warnings.contains(warnDetailFailed))) {
       _loadDetails();
     }
   }
@@ -46,9 +47,17 @@ class _DetailScreenState extends State<DetailScreen> {
     setState(() => _loading = true);
     try {
       await TapAz.loadDetails(l);
+      l.warnings.removeWhere((w) => w == warnDetailFailed || w == warnAdGone);
+      final keep = List<String>.from(l.warnings);
       analyzeText(l);
+      l.warnings.addAll(keep.where((w) => !l.warnings.contains(w)));
       scamCheck(l);
-    } catch (_) {}
+    } on AdGoneException {
+      l.warnings.remove(warnDetailFailed);
+      if (!l.warnings.contains(warnAdGone)) l.warnings.add(warnAdGone);
+    } catch (_) {
+      if (!l.warnings.contains(warnDetailFailed)) l.warnings.add(warnDetailFailed);
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -279,6 +288,15 @@ class _DetailScreenState extends State<DetailScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         for (final r in l.redFlags) _flagRow(Icons.dangerous_rounded, r, AppColors.red),
                         for (final w in l.warnings) _flagRow(Icons.warning_amber_rounded, w, AppColors.orange),
+                        if (l.source == Source.tapaz && l.warnings.contains(warnDetailFailed) && !_loading)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: _loadDetails,
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Yenidən yüklə'),
+                            ),
+                          ),
                       ]),
                     ),
                   ),
@@ -291,7 +309,11 @@ class _DetailScreenState extends State<DetailScreen> {
                       const Text('Təsvir', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                       const SizedBox(height: 8),
                       SelectableText(
-                        (l.description ?? '').trim().isEmpty ? '(təsvir yoxdur)' : l.description!.trim(),
+                        (l.description ?? '').trim().isNotEmpty
+                            ? l.description!.trim()
+                            : _loading
+                                ? 'Yüklənir...'
+                                : '(təsvir yoxdur)',
                         style: const TextStyle(height: 1.45, color: AppColors.text),
                       ),
                     ]),
