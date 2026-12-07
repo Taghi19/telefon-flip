@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'avto/car_store.dart';
 import 'favorites.dart';
+import 'recent.dart';
 import 'screens/avto_screen.dart';
 import 'screens/bid_screen.dart';
 import 'screens/journal_screen.dart';
@@ -14,6 +16,8 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   Favorites.instance.load();
+  RecentPhones.instance.load();
+  CarStore.instance.load();
   runApp(const TelefonFlipApp());
 }
 

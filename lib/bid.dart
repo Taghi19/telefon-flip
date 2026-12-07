@@ -15,7 +15,8 @@ import 'sources.dart' show TapAz, Lalafo;
 // ───────────────────────── Kataloq ─────────────────────────
 
 class CatalogItem {
-  const CatalogItem(this.name, this.query, this.kg, {this.must = const [], this.not = const [], this.phone = false, this.minPrice = 40});
+  const CatalogItem(this.name, this.query, this.kg,
+      {this.must = const [], this.not = const [], this.phone = false, this.laptop = false, this.minPrice = 40});
 
   /// Göstərilən ad
   final String name;
@@ -35,15 +36,20 @@ class CatalogItem {
   /// Telefondur → IMEI qeydiyyatı + aksiz əlavə olunur
   final bool phone;
 
+  /// Noutbuk/kompüter — gömrük rüsumu 5% (+18% ƏDV), digər mallardan aşağı
+  final bool laptop;
+
   /// Bundan ucuz elanlar (aksesuar, ehtiyat hissə) sayılmır
   final int minPrice;
+
+  bool get isLaptop => laptop || name.startsWith('MacBook');
 
   String get id => name.toLowerCase();
 
   bool get isIphone => name.startsWith('iPhone') && !name.endsWith('★') && must.contains('iphone');
 
   Map<String, dynamic> toJson() =>
-      {'name': name, 'query': query, 'kg': kg, 'must': must, 'not': not, 'phone': phone, 'minPrice': minPrice};
+      {'name': name, 'query': query, 'kg': kg, 'must': must, 'not': not, 'phone': phone, 'laptop': laptop, 'minPrice': minPrice};
   static CatalogItem fromJson(Map<String, dynamic> j) => CatalogItem(
         j['name'] as String,
         j['query'] as String,
@@ -51,14 +57,16 @@ class CatalogItem {
         must: ((j['must'] as List?) ?? const []).cast<String>(),
         not: ((j['not'] as List?) ?? const []).cast<String>(),
         phone: (j['phone'] as bool?) ?? false,
+        laptop: (j['laptop'] as bool?) ?? false,
         minPrice: (j['minPrice'] as num?)?.toInt() ?? 40,
       );
 
   /// İstifadəçinin yazdığı addan sadə kataloq elementi.
-  static CatalogItem custom({required String name, required double kg, required bool phone, int minPrice = 40}) {
+  static CatalogItem custom(
+      {required String name, required double kg, required bool phone, bool laptop = false, int minPrice = 40}) {
     final words = name.toLowerCase().split(RegExp(r'\s+')).where((w) => w.length > 1).toList();
     return CatalogItem('$name ★', name.toLowerCase(), kg,
-        must: [for (final w in words) RegExp.escape(w)], phone: phone, minPrice: minPrice);
+        must: [for (final w in words) RegExp.escape(w)], phone: phone, laptop: laptop, minPrice: minPrice);
   }
 }
 
@@ -116,7 +124,7 @@ List<CatalogItem> get catalog => [...builtinCatalog, ...BidStore.instance.custom
 
 final List<CatalogItem> builtinCatalog = [
   ..._iphones(),
-  // MacBook
+  // MacBook (isLaptop → 5% rüsum)
   const CatalogItem('MacBook Air M1', 'macbook air m1', 2.2, must: ['macbook', 'air', '\\bm1\\b'], minPrice: 400),
   const CatalogItem('MacBook Air M2', 'macbook air m2', 2.2, must: ['macbook', 'air', '\\bm2\\b'], minPrice: 500),
   const CatalogItem('MacBook Air M3', 'macbook air m3', 2.2, must: ['macbook', 'air', '\\bm3\\b'], minPrice: 700),
@@ -170,6 +178,10 @@ class BidSettings {
     this.salesTaxPct = 0,
     this.dutyFreeUsd = 300,
     this.dutyPct = 36,
+    this.laptopDutyPct = 23.9,
+    this.customsFeeAzn = 25,
+    this.usedUsd = 0,
+    this.usedMonth = '',
   });
 
   double profitPct;
@@ -184,8 +196,39 @@ class BidSettings {
   /// ABŞ daxili çatdırılma ($)
   double usShip;
   double salesTaxPct;
+  /// Aylıq gömrüksüz limit ($) — təqvim ayı üzrə, bütün bağlamalar cəmi
   double dutyFreeUsd;
+
+  /// Limiti aşan hissədən: digər mallar ~15% rüsum + 18% ƏDV ≈ 36%
   double dutyPct;
+
+  /// Noutbuk: 5% rüsum + 18% ƏDV (rüsumlu dəyərdən) = 1.05 × 1.18 − 1 ≈ 23.9%
+  double laptopDutyPct;
+
+  /// Limit aşılanda sabit: gömrük yığımı 15 ₼ + elektron xidmət 10 ₼
+  double customsFeeAzn;
+
+  /// Bu ay artıq bəyan olunmuş dəyər ($) və hansı ay ('2026-12')
+  double usedUsd;
+  String usedMonth;
+
+  static String monthKey([DateTime? t]) {
+    final d = t ?? DateTime.now();
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  }
+
+  /// Bu ay istifadə olunub (ay dəyişibsə 0)
+  double get usedThisMonth => usedMonth == monthKey() ? usedUsd : 0;
+
+  /// Bu ay gömrüksüz qalan limit ($)
+  double get freeLeftUsd => math.max(0, dutyFreeUsd - usedThisMonth);
+
+  void setUsed(double usd) {
+    usedUsd = math.max(0, usd);
+    usedMonth = monthKey();
+  }
+
+  void addUsed(double usd) => setUsed(usedThisMonth + usd);
 
   Map<String, dynamic> toJson() => {
         'profitPct': profitPct,
@@ -196,6 +239,10 @@ class BidSettings {
         'salesTaxPct': salesTaxPct,
         'dutyFreeUsd': dutyFreeUsd,
         'dutyPct': dutyPct,
+        'laptopDutyPct': laptopDutyPct,
+        'customsFeeAzn': customsFeeAzn,
+        'usedUsd': usedUsd,
+        'usedMonth': usedMonth,
       };
 
   static BidSettings fromJson(Map<String, dynamic> j) {
@@ -209,6 +256,10 @@ class BidSettings {
       salesTaxPct: d('salesTaxPct', 0),
       dutyFreeUsd: d('dutyFreeUsd', 300),
       dutyPct: d('dutyPct', 36),
+      laptopDutyPct: d('laptopDutyPct', 23.9),
+      customsFeeAzn: d('customsFeeAzn', 25),
+      usedUsd: d('usedUsd', 0),
+      usedMonth: (j['usedMonth'] as String?) ?? '',
     );
   }
 }
@@ -224,32 +275,87 @@ double cargoUsd(double kg) {
 }
 
 class BidResult {
-  BidResult({required this.maxBid, required this.cargo, required this.duty, required this.fixedAzn, required this.targetCostAzn});
+  BidResult({
+    required this.maxBid,
+    required this.cargo,
+    required this.duty,
+    required this.feeAzn,
+    required this.fixedAzn,
+    required this.targetCostAzn,
+    required this.valueUsd,
+    required this.freeLeftUsd,
+    required this.dutyPct,
+  });
   final double maxBid; // $
   final double cargo; // $
-  final double duty; // $
-  final double fixedAzn; // ₼
-  final double targetCostAzn; // ₼
+  final double duty; // $ — rüsum + ƏDV (limiti aşan hissədən)
+  final double feeAzn; // ₼ — gömrük yığımı + e-xidmət (yalnız limit aşılanda)
+  final double fixedAzn; // ₼ — IMEI + aksiz (telefon)
+  final double targetCostAzn; // ₼ — mənfəətlə birlikdə icazə verilən ümumi xərc
+  final double valueUsd; // $ — gömrük dəyəri (bid + vergi + ABŞ çatdırılma + kargo)
+  final double freeLeftUsd; // $ — hesabda istifadə olunan qalan limit
+  final double dutyPct; // tətbiq olunan dərəcə
+
+  bool get overLimit => duty > 0;
+
+  /// Bakıya çatana qədər bid-dən əlavə xərclər (₼)
+  double extraAzn(double usdAzn) => (cargo + duty) * usdAzn + feeAzn + fixedAzn;
+}
+
+double _rate(bool laptop, BidSettings s) => (laptop ? s.laptopDutyPct : s.dutyPct) / 100;
+
+/// Faktiki alış üçün gömrük: [valueUsd] = gömrük dəyəri ($).
+({double duty, double feeAzn}) customsFor({required double valueUsd, required bool laptop, required BidSettings s}) {
+  final over = valueUsd - s.freeLeftUsd;
+  if (over <= 0) return (duty: 0.0, feeAzn: 0.0);
+  return (duty: over * _rate(laptop, s), feeAzn: s.customsFeeAzn);
 }
 
 /// Bakıda [resaleAzn]-ə satılacaq əşya üçün maksimum bid ($).
-BidResult maxBid({required double resaleAzn, required double kg, required bool phone, required BidSettings s}) {
+///
+/// Qayda: ayda $300-a qədər (bütün bağlamalar cəmi) gömrüksüz. Limiti aşan HİSSƏDƏN
+/// rüsum + ƏDV, üstəgəl sabit yığım. Gömrük dəyərinə bid, sales tax, ABŞ çatdırılma və kargo daxildir.
+BidResult maxBid({
+  required double resaleAzn,
+  required double kg,
+  required bool phone,
+  bool laptop = false,
+  required BidSettings s,
+}) {
   final cargo = cargoUsd(kg);
-  final fixed = phone ? s.imeiFee + s.excise : 0.0;
+  const fixed = 0.0; // telefon gətirilmir — IMEI/aksiz hesablanmır
   final target = resaleAzn / (1 + s.profitPct / 100);
-  final t = (target - fixed) / s.usdAzn; // $ ilə icazə verilən: (bid*(1+tax) + usShip + cargo + duty)
+  final t = (target - fixed) / s.usdAzn; // $: gömrük dəyəri + rüsum + yığım ən çox bu qədər ola bilər
   final tax = 1 + s.salesTaxPct / 100;
-  final r = s.dutyPct / 100;
-  // dəyər = bid*tax + usShip + cargo (gömrük dəyəri)
-  double value;
-  if (t <= s.dutyFreeUsd) {
-    value = t;
-  } else {
-    value = (t + r * s.dutyFreeUsd) / (1 + r);
+  final r = _rate(laptop, s);
+  final free = s.freeLeftUsd;
+  final fee = s.customsFeeAzn / s.usdAzn;
+
+  // 1) Limitdən çıxmırıq: dəyər ≤ qalan limit, gömrük yoxdur
+  var value = math.min(t, free);
+  var duty = 0.0;
+  var feeAzn = 0.0;
+  // 2) Limiti aşırıq: dəyər + (dəyər − limit)·r + yığım = t
+  if (t > free) {
+    final v = (t - fee + r * free) / (1 + r);
+    if (v > free) {
+      value = v;
+      duty = (v - free) * r;
+      feeAzn = s.customsFeeAzn;
+    }
   }
   final bid = math.max(0.0, (value - s.usShip - cargo) / tax);
-  final duty = math.max(0.0, value - s.dutyFreeUsd) * r;
-  return BidResult(maxBid: bid, cargo: cargo, duty: duty, fixedAzn: fixed, targetCostAzn: target);
+  return BidResult(
+    maxBid: bid,
+    cargo: cargo,
+    duty: duty,
+    feeAzn: feeAzn,
+    fixedAzn: fixed,
+    targetCostAzn: target,
+    valueUsd: value,
+    freeLeftUsd: free,
+    dutyPct: r * 100,
+  );
 }
 
 // ───────────────────────── Bazar qiymətləri (keş) ─────────────────────────
