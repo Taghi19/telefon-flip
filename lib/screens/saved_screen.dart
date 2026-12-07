@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../favorites.dart';
+import '../recent.dart';
 import '../ui.dart';
+import 'compare_screen.dart';
 import 'results_screen.dart';
 
 class SavedScreen extends StatelessWidget {
@@ -59,7 +61,8 @@ class SavedScreen extends StatelessWidget {
                 return FadeSlideIn(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 16, top: 6),
-                    child: Row(children: [
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                     Row(children: [
                       const GradientText('Saxlanılan',
                           style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -.5)),
                       const SizedBox(width: 10),
@@ -73,6 +76,32 @@ class SavedScreen extends StatelessWidget {
                           child: Text('${items.length}',
                               style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
                         ),
+                     ]),
+                     const SizedBox(height: 12),
+                     ListenableBuilder(
+                       listenable: Listenable.merge([RecentPhones.instance, phoneCompare]),
+                       builder: (context, _) => Row(children: [
+                         Expanded(
+                           child: _Shortcut(
+                             icon: Icons.history_rounded,
+                             label: 'Son baxdıqlarım',
+                             n: RecentPhones.instance.items.length,
+                             color: AppColors.cyan,
+                             onTap: () => Navigator.of(context).push(fadeScaleRoute(const PhoneRecentScreen())),
+                           ),
+                         ),
+                         const SizedBox(width: 10),
+                         Expanded(
+                           child: _Shortcut(
+                             icon: Icons.compare_arrows_rounded,
+                             label: 'Müqayisə',
+                             n: phoneCompare.count,
+                             color: AppColors.orange,
+                             onTap: () => Navigator.of(context).push(fadeScaleRoute(const PhoneCompareScreen())),
+                           ),
+                         ),
+                       ]),
+                     ),
                     ]),
                   ),
                 );
@@ -163,4 +192,83 @@ class _Empty extends StatelessWidget {
           ]),
         ),
       );
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({required this.icon, required this.label, required this.n, required this.color, required this.onTap});
+  final IconData icon;
+  final String label;
+  final int n;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Glass(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(children: [
+            Icon(icon, color: color, size: 18),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            Text('$n', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      );
+}
+
+/// Son baxılan telefon elanları
+class PhoneRecentScreen extends StatelessWidget {
+  const PhoneRecentScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Scaffold(
+      body: ListenableBuilder(
+        listenable: RecentPhones.instance,
+        builder: (context, _) {
+          final items = RecentPhones.instance.items;
+          return ListView.builder(
+            padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+            itemCount: items.length + 1,
+            itemBuilder: (context, i) {
+              if (i == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const GlassBackButton(),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: GradientText('Son baxdıqlarım',
+                            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+                      ),
+                      if (items.isNotEmpty)
+                        GestureDetector(
+                          onTap: RecentPhones.instance.clear,
+                          child: const Pill('Təmizlə', color: AppColors.muted, icon: Icons.delete_outline_rounded),
+                        ),
+                    ]),
+                    if (items.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 40),
+                        child: Text('Hələ heç bir elana baxmamısan.', style: TextStyle(color: AppColors.muted)),
+                      ),
+                  ]),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ListingCard(l: items[i - 1], heroPrefix: 'h'),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 }

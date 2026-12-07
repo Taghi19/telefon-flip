@@ -5,9 +5,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../avto/car_ai.dart';
 import '../avto/car_analysis.dart';
 import '../avto/car_models.dart';
+import '../avto/car_store.dart';
 import '../avto/turbo.dart';
 import '../settings.dart';
+import '../share.dart';
 import '../ui.dart';
+import 'compare_screen.dart';
 import 'results_screen.dart' show GlassBackButton;
 
 class AvtoDetailScreen extends StatefulWidget {
@@ -23,6 +26,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
   bool _loading = false;
   String? _loadError;
   int _page = 0;
+  bool _showCheck = false;
 
   VinInfo? _vin;
   bool _vinBusy = false;
@@ -38,6 +42,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadDetails());
+    CarStore.instance.addRecent(l);
   }
 
   @override
@@ -169,6 +174,25 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                 child: Row(children: [
                   const GlassBackButton(),
                   const Spacer(),
+                  Glass(
+                    blur: true,
+                    radius: 16,
+                    padding: const EdgeInsets.all(8),
+                    child: CarFavButton(l: l, size: 22),
+                  ),
+                  const SizedBox(width: 8),
+                  CompareToggle<CarListing>(list: carCompare, item: l, screen: () => const CarCompareScreen()),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () => showCarShare(context, l),
+                    child: const Glass(
+                      blur: true,
+                      radius: 16,
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.ios_share_rounded, size: 20, color: AppColors.text),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => _open(l.url),
                     child: const Glass(
@@ -237,18 +261,6 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                 ),
               ],
 
-              // ── Risklər ──
-              if (l.redFlags.isNotEmpty || l.warnings.isNotEmpty || _vinMismatch.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Glass(
-                  borderColor: fade(l.redFlags.isNotEmpty || _vinMismatch.isNotEmpty ? AppColors.red : AppColors.orange, .5),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (final r in [...l.redFlags, ..._vinMismatch]) _flag(Icons.dangerous_rounded, r, AppColors.red),
-                    for (final w in l.warnings) _flag(Icons.warning_amber_rounded, w, AppColors.orange),
-                  ]),
-                ),
-              ],
-
               // ── Xüsusiyyətlər ──
               if (l.props.isNotEmpty) ...[
                 const SizedBox(height: 14),
@@ -271,10 +283,6 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                 ),
               ],
 
-              // ── VIN ──
-              const SizedBox(height: 14),
-              _vinCard(h),
-
               // ── Təsvir ──
               if ((l.description ?? '').trim().isNotEmpty) ...[
                 const SizedBox(height: 14),
@@ -286,6 +294,58 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                   ]),
                 ),
               ],
+
+              // ── Ətraflı yoxlama (gizli) ──
+              const SizedBox(height: 14),
+              GestureDetector(
+                onTap: () => setState(() => _showCheck = !_showCheck),
+                child: Glass(
+                  borderColor: l.redFlags.isNotEmpty || _vinMismatch.isNotEmpty ? fade(AppColors.red, .5) : null,
+                  child: Row(children: [
+                    const Icon(Icons.fact_check_rounded, color: AppColors.cyan, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Ətraflı yoxlama', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text(
+                          [
+                            if (l.redFlags.length + _vinMismatch.length > 0)
+                              '${l.redFlags.length + _vinMismatch.length} risk',
+                            if (l.warnings.isNotEmpty) '${l.warnings.length} xəbərdarlıq',
+                            'VIN',
+                            'AI',
+                          ].join(' · '),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: l.redFlags.isNotEmpty || _vinMismatch.isNotEmpty ? AppColors.red : AppColors.muted,
+                          ),
+                        ),
+                      ]),
+                    ),
+                    AnimatedRotation(
+                      turns: _showCheck ? .5 : 0,
+                      duration: const Duration(milliseconds: 250),
+                      child: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.muted),
+                    ),
+                  ]),
+                ),
+              ),
+              if (_showCheck) ...[
+              // ── Risklər ──
+              if (l.redFlags.isNotEmpty || l.warnings.isNotEmpty || _vinMismatch.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Glass(
+                  borderColor: fade(l.redFlags.isNotEmpty || _vinMismatch.isNotEmpty ? AppColors.red : AppColors.orange, .5),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final r in [...l.redFlags, ..._vinMismatch]) _flag(Icons.dangerous_rounded, r, AppColors.red),
+                    for (final w in l.warnings) _flag(Icons.warning_amber_rounded, w, AppColors.orange),
+                  ]),
+                ),
+              ],
+
+              // ── VIN ──
+              const SizedBox(height: 14),
+              _vinCard(h),
 
               // ── AI ──
               const SizedBox(height: 20),
@@ -304,6 +364,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                   ),
                 ),
               if (_verdict != null) ..._verdictView(_verdict!, h),
+              ],
             ]),
           ),
         ],
@@ -669,3 +730,57 @@ class _CarMarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CarMarkPainter old) => old.findings != findings || old.imageSize != imageSize;
 }
+
+
+// ───────────── Sevimli düyməsi ─────────────
+
+class CarFavButton extends StatelessWidget {
+  const CarFavButton({super.key, required this.l, this.size = 22});
+  final CarListing l;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: CarStore.instance,
+        builder: (context, _) {
+          final on = CarStore.instance.isFavorite(l.id);
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () async {
+              HapticFeedback.lightImpact();
+              final saved = await CarStore.instance.toggleFavorite(l);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(
+                  content: Text(saved ? 'Sevimlilərə əlavə olundu' : 'Sevimlilərdən silindi'),
+                  duration: const Duration(seconds: 2),
+                ));
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                child: Icon(
+                  on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  key: ValueKey(on),
+                  size: size,
+                  color: on ? AppColors.pink : AppColors.muted,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}
+
+// ───────────── Paylaş ─────────────
+
+Future<void> showCarShare(BuildContext context, CarListing l) => showShareSheet(
+      context,
+      title: l.title,
+      subtitle: '${fmtNum(l.price)} ₼ · ${l.subtitle}',
+      text: carShareText(l),
+      url: l.url,
+    );
