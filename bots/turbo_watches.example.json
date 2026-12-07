@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Mercedes E-Class 2010-2018",
+    "make_id": 4,
+    "model_ids": [
+      "group7"
+    ],
+    "year_from": 2010,
+    "year_to": 2018,
+    "price_to": 40000,
+    "mileage_to": 250000,
+    "not_crashed": true,
+    "not_painted": false,
+    "only_private": true,
+    "hide_to_order": true,
+    "min_discount": 12,
+    "notify_drops": true,
+    "pages": 5
+  },
+  {
+    "name": "Toyota (hamısı) 2012+",
+    "make_id": 23,
+    "model_ids": [],
+    "year_from": 2012,
+    "price_to": 30000,
+    "min_discount": 10,
+    "pages": 3
+  }
+]
