@@ -51,7 +51,8 @@ UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.
 
 QUICK_PAGES = 3          # hər dövrdə ən təzə səhifələr
 FULL_EVERY_H = 6         # tam skan (yox olanları tapmaq üçün)
-FULL_MAX_PAGES = 150     # tam skanda maksimum səhifə
+FULL_MAX_PAGES = 150     # tam skanda maksimum səhifə (tap.az)
+LALAFO_FULL_MAX = 400    # lalafo-da elan daha çoxdur
 PUBLISH_EVERY_MIN = 15   # market.json neçə dəqiqədən bir yazılsın
 SOLD_WINDOW_DAYS = 45    # satış statistikası üçün pəncərə
 PHASH_DIST = 6           # şəkil oxşarlığı (64 bitdən fərqli bit sayı)
@@ -154,22 +155,39 @@ def tapaz_scan(max_pages: int) -> tuple[list[dict], bool]:
             complete = True
             break
         after = pi.get("endCursor")
+        if max_pages > QUICK_PAGES and len(out) % 2500 < 50:
+            log(f"tapaz: ... {len(out)} elan oxundu")
         time.sleep(1.5)
     return out, complete
 
 
 def lalafo_scan(max_pages: int) -> tuple[list[dict], bool]:
     out, complete = [], False
+    if max_pages > QUICK_PAGES:
+        max_pages = max(max_pages, LALAFO_FULL_MAX)
+    seen: set[str] = set()
+    total = None
     headers = {"device": "pc", "country-id": "13", "language": "az_AZ", "accept": "application/json"}
     for p in range(1, max_pages + 1):
         r = session.get("https://lalafo.az/api/search/v3/feed/search", timeout=30, headers=headers, params={
             "expand": "url", "page": p, "per-page": 50, "category_id": 1361, "sort_by": "newest"})
         r.raise_for_status()
-        items = r.json().get("items") or []
+        js = r.json()
+        items = js.get("items") or []
+        meta = js.get("_meta") or {}
+        if meta.get("totalCount"):
+            total = int(meta["totalCount"])
         if not items:
-            complete = True
+            # boş səhifə: real son yalnız toplananlar ümumi saya yaxındırsa
+            complete = total is None or len(seen) >= total * 0.95
             break
+        fresh = 0
         for i in items:
+            uid = f"lalafo:{i.get('id')}"
+            if uid in seen:
+                continue
+            seen.add(uid)
+            fresh += 1
             imgs = []
             for im in i.get("images") or []:
                 u = (im.get("thumbnail_url") or im.get("url") or im.get("original_url")) if isinstance(im, dict) else im
@@ -178,7 +196,7 @@ def lalafo_scan(max_pages: int) -> tuple[list[dict], bool]:
             user = i.get("user") or {}
             path = str(i.get("url") or f"/ads/id-{i.get('id')}")
             out.append({
-                "uid": f"lalafo:{i.get('id')}",
+                "uid": uid,
                 "title": str(i.get("title") or ""),
                 "price": round(i.get("price") or 0),
                 "url": path if path.startswith("http") else f"https://lalafo.az{path}",
@@ -187,6 +205,15 @@ def lalafo_scan(max_pages: int) -> tuple[list[dict], bool]:
                 "seller": f"lalafo:{user['id']}" if user.get("id") else None,
                 "is_shop": user.get("pro") is True,
             })
+        if max_pages > QUICK_PAGES and p % 50 == 0:
+            log(f"lalafo: ... səhifə {p}, {len(out)} elan" + (f" / {total}" if total else ""))
+        if not fresh:  # səhifələmə təkrarlanır — burda dayan
+            complete = total is not None and len(seen) >= total * 0.95
+            break
+        pc = meta.get("pageCount")
+        if pc and p >= int(pc):
+            complete = total is None or len(seen) >= total * 0.95
+            break
         time.sleep(1.5)
     return out, complete
 
@@ -284,7 +311,7 @@ def dhash(url: str | None) -> str | None:
         r = session.get(url, timeout=20)
         r.raise_for_status()
         img = Image.open(io.BytesIO(r.content)).convert("L").resize((9, 8), Image.LANCZOS)
-        px = list(img.getdata())
+        px = list(img.tobytes())
         bits = 0
         for y in range(8):
             for x in range(8):
