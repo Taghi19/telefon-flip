@@ -5,6 +5,7 @@ import '../models.dart';
 import '../search_service.dart';
 import '../ui.dart';
 import 'detail_screen.dart';
+import 'market_card.dart';
 
 String ago(DateTime? t) {
   if (t == null) return '';
@@ -186,6 +187,7 @@ class ListingCard extends StatelessWidget {
                         for (final w in l.warnings) Pill(w, color: AppColors.orange),
                       ]),
                     ),
+                  MarketPills(listing: l),
                   if (extra != null) extra!,
                 ],
               ),
