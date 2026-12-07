@@ -6,9 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../avto/car_analysis.dart';
 import '../avto/car_models.dart';
+import '../avto/car_store.dart';
 import '../avto/turbo.dart';
 import '../ui.dart';
 import 'avto_detail_screen.dart';
+import 'compare_screen.dart';
 import 'results_screen.dart' show GlassBackButton;
 
 class AvtoScreen extends StatefulWidget {
@@ -28,12 +30,13 @@ class _AvtoScreenState extends State<AvtoScreen> {
   final _pTo = TextEditingController();
   final _km = TextEditingController();
 
-  static const _prefsKey = 'car_filters_v1';
+  static const _prefsKey = 'car_filters_v2';
 
   @override
   void initState() {
     super.initState();
     _load();
+    CarStore.instance.load();
   }
 
   Future<void> _load() async {
@@ -177,6 +180,22 @@ class _AvtoScreenState extends State<AvtoScreen> {
         ),
       );
 
+  Widget _shortcut(IconData icon, String label, int n, Color c, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Glass(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Row(children: [
+            Icon(icon, color: c, size: 18),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            Text('$n', style: TextStyle(color: c, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      );
+
   Widget _two(TextEditingController a, String la, TextEditingController b, String lb) => Row(children: [
         Expanded(
           child: TextField(
@@ -243,14 +262,37 @@ class _AvtoScreenState extends State<AvtoScreen> {
                 SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    GradientText('Avto Flip',
+                    GradientText('Avto',
                         style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -.5)),
                     SizedBox(height: 4),
-                    Text('turbo.az-da bazardan ucuz maşınları tap,\nAI və VIN ilə yoxla.',
+                    Text('turbo.az elanları — qiymət və bazar ortası ilə.',
                         style: TextStyle(color: AppColors.muted, height: 1.35)),
                   ]),
                 ),
               ]),
+            ),
+            const SizedBox(height: 14),
+            ListenableBuilder(
+              listenable: Listenable.merge([CarStore.instance, carCompare]),
+              builder: (context, _) {
+                final st = CarStore.instance;
+                return Row(children: [
+                  Expanded(
+                    child: _shortcut(Icons.favorite_rounded, 'Sevimli', st.favorites.length, AppColors.pink,
+                        () => Navigator.of(context).push(fadeScaleRoute(const CarListScreen(favorites: true)))),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _shortcut(Icons.history_rounded, 'Baxılan', st.recent.length, AppColors.cyan,
+                        () => Navigator.of(context).push(fadeScaleRoute(const CarListScreen(favorites: false)))),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _shortcut(Icons.compare_arrows_rounded, 'Müqayisə', carCompare.count, AppColors.orange,
+                        () => Navigator.of(context).push(fadeScaleRoute(const CarCompareScreen()))),
+                  ),
+                ]);
+              },
             ),
             _card(
               'Marka və model',
@@ -288,7 +330,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
               ),
             ),
             _card(
-              'Bazardan ucuzluq',
+              'Yalnız bazardan ucuzlar',
               Icons.trending_down_rounded,
               Slider(
                 value: f.minDiscount.toDouble(),
@@ -300,7 +342,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
                   setState(() => f.minDiscount = v.round());
                 },
               ),
-              trailing: GradientText('≥ ${f.minDiscount}%',
+              trailing: GradientText(f.minDiscount == 0 ? 'hamısı' : '≥ ${f.minDiscount}%',
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
             ),
             _card(
@@ -448,14 +490,33 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
 
 // ───────────────────────── Nəticələr ─────────────────────────
 
-class AvtoResultsScreen extends StatelessWidget {
+class AvtoResultsScreen extends StatefulWidget {
   const AvtoResultsScreen({super.key, required this.result, required this.filters});
   final CarSearchResult result;
   final CarFilters filters;
 
   @override
+  State<AvtoResultsScreen> createState() => _AvtoResultsScreenState();
+}
+
+class _AvtoResultsScreenState extends State<AvtoResultsScreen> {
+  String _view = 'all'; // all | new | cheap
+  String _sort = 'default'; // default | cheap | price
+
+  @override
   Widget build(BuildContext context) {
-    final items = result.items;
+    final all = widget.result.items;
+    final newCount = all.where((l) => l.isNew).length;
+    final items = switch (_view) {
+      'new' => all.where((l) => l.isNew).toList(),
+      'cheap' => all.where((l) => (l.discount ?? 0) >= .1).toList(),
+      _ => [...all],
+    };
+    if (_sort == 'cheap') {
+      items.sort((a, b) => (b.discount ?? -1).compareTo(a.discount ?? -1));
+    } else if (_sort == 'price') {
+      items.sort((a, b) => a.price.compareTo(b.price));
+    }
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: ListView.builder(
@@ -465,27 +526,50 @@ class AvtoResultsScreen extends StatelessWidget {
           if (i == 0) {
             return Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const GlassBackButton(),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    GradientText('${items.length} ucuz maşın',
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-                    Text('${result.scanned} elana baxıldı', style: const TextStyle(color: AppColors.muted)),
-                    for (final e in result.errors)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Pill(e, color: AppColors.orange, icon: Icons.warning_amber_rounded),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const GlassBackButton(),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      GradientText('${all.length} elan',
+                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+                      Text(
+                        newCount > 0
+                            ? '$newCount yeni · ${widget.result.scanned} elana baxıldı'
+                            : '${widget.result.scanned} elana baxıldı',
+                        style: const TextStyle(color: AppColors.muted),
                       ),
-                    if (items.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 40),
-                        child: Text('Uyğun elan tapılmadı.\nUcuzluq faizini azalt və ya daha çox elana bax.',
-                            style: TextStyle(color: AppColors.muted)),
-                      ),
-                  ]),
-                ),
+                      for (final e in widget.result.errors)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Pill(e, color: AppColors.orange, icon: Icons.warning_amber_rounded),
+                        ),
+                    ]),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  GlowChip(label: 'Hamısı', selected: _view == 'all', onTap: () => setState(() => _view = 'all')),
+                  GlowChip(
+                      label: 'Yeni ($newCount)', selected: _view == 'new', onTap: () => setState(() => _view = 'new')),
+                  GlowChip(
+                      label: 'Ucuz (≥10%)', selected: _view == 'cheap', onTap: () => setState(() => _view = 'cheap')),
+                ]),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  GlowChip(
+                      label: 'Ən təzə', selected: _sort == 'default', onTap: () => setState(() => _sort = 'default')),
+                  GlowChip(
+                      label: 'Ən ucuz %', selected: _sort == 'cheap', onTap: () => setState(() => _sort = 'cheap')),
+                  GlowChip(
+                      label: 'Qiymət ↑', selected: _sort == 'price', onTap: () => setState(() => _sort = 'price')),
+                ]),
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 40),
+                    child: Text('Uyğun elan yoxdur.', style: TextStyle(color: AppColors.muted)),
+                  ),
               ]),
             );
           }
@@ -503,6 +587,78 @@ class AvtoResultsScreen extends StatelessWidget {
   }
 }
 
+// ───────────────────────── Sevimlilər / Son baxdıqlarım ─────────────────────────
+
+class CarListScreen extends StatelessWidget {
+  const CarListScreen({super.key, required this.favorites});
+  final bool favorites;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Scaffold(
+      body: ListenableBuilder(
+        listenable: CarStore.instance,
+        builder: (context, _) {
+          final st = CarStore.instance;
+          final fav = st.favorites;
+          final cars = favorites ? fav.map((e) => e.car).toList() : st.recent;
+          return ListView.builder(
+            padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+            itemCount: cars.length + 1,
+            itemBuilder: (context, i) {
+              if (i == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const GlassBackButton(),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: GradientText(favorites ? 'Sevimlilər' : 'Son baxdıqlarım',
+                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+                      ),
+                      if (!favorites && cars.isNotEmpty)
+                        GestureDetector(
+                          onTap: st.clearRecent,
+                          child: const Pill('Təmizlə', color: AppColors.muted, icon: Icons.delete_outline_rounded),
+                        ),
+                    ]),
+                    if (cars.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 40),
+                        child: Text(
+                          favorites
+                              ? 'Hələ sevimli maşın yoxdur.\nElanda ♥ düyməsinə toxun.'
+                              : 'Hələ heç bir elana baxmamısan.',
+                          style: const TextStyle(color: AppColors.muted),
+                        ),
+                      ),
+                  ]),
+                );
+              }
+              final l = cars[i - 1];
+              final drop = favorites ? fav[i - 1].drop : null;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  CarCard(l: l),
+                  if (drop != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 8),
+                      child: Pill('Saxlayandan bəri −${fmtNum(drop)} ₼',
+                          color: AppColors.green, icon: Icons.south_rounded),
+                    ),
+                ]),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
 class CarCard extends StatelessWidget {
   const CarCard({super.key, required this.l});
   final CarListing l;
@@ -512,6 +668,10 @@ class CarCard extends StatelessWidget {
     final d = l.discount;
     return GestureDetector(
       onTap: () => Navigator.of(context).push(fadeScaleRoute(AvtoDetailScreen(listing: l))),
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        showCarShare(context, l);
+      },
       child: Glass(
         padding: const EdgeInsets.all(10),
         glow: l.redFlags.isNotEmpty ? AppColors.red : ((d ?? 0) > .15 ? AppColors.green : null),
@@ -523,8 +683,21 @@ class CarCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              Row(children: [
+                if (l.isNew)
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(gradient: AppColors.accent, borderRadius: BorderRadius.circular(6)),
+                    child: const Text('YENİ',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white)),
+                  ),
+                Expanded(
+                  child: Text(l.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                CarFavButton(l: l, size: 20),
+              ]),
               Text(l.subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
               const SizedBox(height: 4),
               Row(children: [
