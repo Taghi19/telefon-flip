@@ -6,9 +6,12 @@ import '../ai.dart';
 import '../analysis.dart';
 import '../favorites.dart';
 import '../models.dart';
+import '../recent.dart';
 import '../settings.dart';
+import '../share.dart';
 import '../sources.dart';
 import '../ui.dart';
+import 'compare_screen.dart';
 import 'inspector_card.dart';
 import 'results_screen.dart' show ago, GlassBackButton;
 
@@ -32,6 +35,7 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void initState() {
     super.initState();
+    RecentPhones.instance.add(l);
     if (l.source == Source.tapaz && (l.description == null || l.photos.isEmpty)) {
       _loadDetails();
     }
@@ -172,7 +176,20 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                  CompareToggle<Listing>(list: phoneCompare, item: l, screen: () => const PhoneCompareScreen()),
+                  const SizedBox(width: 8),
+                  _circleBtn(
+                    const Icon(Icons.ios_share_rounded, size: 20, color: AppColors.text),
+                    () => showShareSheet(
+                      context,
+                      title: l.modelKey ?? l.title,
+                      subtitle: '${l.price} ₼ · ${l.source.label}${l.city.isNotEmpty ? ' · ${l.city}' : ''}',
+                      text: '${l.title}\n${l.price} ₼${l.city.isNotEmpty ? ' · ${l.city}' : ''}\n${l.url}',
+                      url: l.url,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   _circleBtn(
                     const Icon(Icons.open_in_new_rounded, size: 20, color: AppColors.text),
                     () => launchUrl(Uri.parse(l.url), mode: LaunchMode.externalApplication),
