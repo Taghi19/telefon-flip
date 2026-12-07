@@ -68,3 +68,42 @@ WantedBy=multi-user.target
 sudo systemctl daemon-reload && sudo systemctl enable --now turbo-bot
 journalctl -u turbo-bot -f
 ```
+
+---
+
+# Bazar kəşfiyyatı botu (`market_bot.py`)
+
+tap.az və lalafo-dakı **bütün** şəxsi iPhone elanlarını izləyir və tətbiqdəki "Bazar kəşfiyyatı" kartı üçün məlumat yığır:
+
+| Siqnal | Necə hesablanır |
+|---|---|
+| **Real satış qiyməti** | Elan yox olanda son qiyməti (son 45 gün, satılıb və ya silinib) |
+| **Satılma sürəti** | Elanın çıxdığı andan yox olana qədər; bazardan ≥12% ucuzların ayrıca |
+| **Elanın tarixçəsi** | Neçə gündür satılmır, qiyməti necə endirilib |
+| **Yenidən yerləşdirmə** | Eyni şəkillər eyni modelin köhnə elanında (dHash) |
+| **Şəkil başqa elanda** | Eyni şəkillər başqa model/satıcının elanında — fırıldaq siqnalı |
+| **Alverçi satıcı** | Eyni satıcının ≥3 aktiv iPhone elanı (lalafo istifadəçi ID-si) |
+
+Hər 2 dəqiqədə ən təzə 3 səhifəyə, hər 6 saatda bir bütün kateqoriyaya baxır (yox olanları tapmaq üçün). İlk tam skandan sonra çıxan elanların yaşı dəqiq olur — **siqnallar 2–4 həftəyə güclənir**.
+
+## Quraşdırma
+
+```bash
+pip install requests pillow
+```
+
+**GitHub token** (bot nəticəni `data` budağına `market.json` kimi yazır, tətbiq oradan oxuyur):
+GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate:
+- Repository access: **Only select repositories → telefon-flip**
+- Permissions → Repository → **Contents: Read and write**
+
+```bash
+set GH_TOKEN=github_pat_...
+set TG_TOKEN=...      # istəyə görə: ucuz yeni elanlar siqnallarla Telegram-a
+set TG_CHAT=...
+python market_bot.py --loop 120
+```
+
+İlk işə düşəndə tam skan edir (bir neçə dəqiqə). `ALERT_MIN=20` ilə yalnız 20%+ ucuzlar göndərilir; `--alert 0` Telegram-ı söndürür.
+
+Baza `bots/market.db` faylındadır — silmə, bütün tarixçə oradadır. Bot daimi işlədikcə məlumat dəqiqləşir: kompüter sönəndə yox olan elanlar növbəti tam skanda tutulur, amma satılma vaxtı kobudlaşır.
