@@ -60,13 +60,15 @@ class SearchService {
 
     // tap.az namizədlərinin təsvirini və şəkillərini yüklə (paralel, 4-4)
     final needDetail = cand.where((l) => l.source == Source.tapaz).toList();
-    for (var i = 0; i < needDetail.length; i += 4) {
+    for (var i = 0; i < needDetail.length; i += 3) {
       onProgress?.call('Təsvirlər oxunur ${i + 1}/${needDetail.length}...');
-      await Future.wait(needDetail.skip(i).take(4).map((l) async {
+      await Future.wait(needDetail.skip(i).take(3).map((l) async {
         try {
           await TapAz.loadDetails(l);
+        } on AdGoneException {
+          l.warnings.add(warnAdGone);
         } catch (e) {
-          l.warnings.add('Təsvir yüklənmədi');
+          l.warnings.add(warnDetailFailed);
         }
       }));
     }

@@ -14,6 +14,15 @@ const _ua =
 
 // ======================= tap.az =======================
 
+/// Elan saytdan silinib (çox vaxt satılıb).
+class AdGoneException implements Exception {
+  @override
+  String toString() => 'Elan silinib';
+}
+
+const warnDetailFailed = 'Təsvir yüklənmədi';
+const warnAdGone = 'Elan saytdan silinib (çox güman satılıb)';
+
 class TapAz {
   static const _endpoint = 'https://tap.az/graphql';
   static const _phonesCategory = 'Z2lkOi8vdGFwL0NhdGVnb3J5LzYxOQ'; // Telefonlar
@@ -121,9 +130,30 @@ query GetAdSearch($keywords: String, $first: Int, $after: String, $source: Sourc
       caseSensitive: false);
 
   /// Təsvir, şəkillər və SIM növü.
+  /// Sayt bəzən çox sorğuda 429/403 qaytarır və ya gecikir — 3 dəfə yenidən cəhd edir.
+  /// Elan silinibsə [AdGoneException] atır.
   static Future<void> loadDetails(Listing l) async {
-    final r = await http.get(Uri.parse(l.url), headers: {'user-agent': _ua});
-    if (r.statusCode != 200) throw Exception('tap.az detal ${r.statusCode}');
+    http.Response? r;
+    Object? lastErr;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) await Future.delayed(Duration(milliseconds: 900 * attempt * attempt));
+      try {
+        r = await http.get(Uri.parse(l.url), headers: {
+          'user-agent': _ua,
+          'accept': 'text/html,application/xhtml+xml',
+          'accept-language': 'az,en;q=0.8',
+        }).timeout(const Duration(seconds: 15));
+      } catch (e) {
+        lastErr = e;
+        r = null;
+        continue;
+      }
+      if (r.statusCode == 404 || r.statusCode == 410) throw AdGoneException();
+      if (r.statusCode == 200) break;
+      lastErr = Exception('tap.az detal ${r.statusCode}');
+      r = null;
+    }
+    if (r == null) throw lastErr ?? Exception('tap.az detal');
     final html = utf8.decode(r.bodyBytes);
     final m = _nextData.firstMatch(html);
     if (m != null) {
