@@ -264,7 +264,7 @@ class Store:
             by.setdefault(r["model"], []).append(r["price"])
         return {k: statistics.median(v) for k, v in by.items() if len(v) >= 4}
 
-    def upsert(self, items: list[dict], ts: int) -> list[dict]:
+    def upsert(self, items: list[dict], ts: int, fresh: bool = True) -> list[dict]:
         """Yeni elanları qaytarır."""
         medians = self.model_medians()
         new = []
@@ -281,7 +281,7 @@ class Store:
                     "first_seen,last_seen,start_known,disc_at_start) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (it["uid"], it["uid"].split(":")[0], it["title"], model, it["price"], it["price"], it["url"],
                      it["city"], it["thumb"], it["seller"], int(it["is_shop"]), ts, ts,
-                     int(self.bootstrapped), disc))
+                     int(self.bootstrapped and fresh), disc))
                 self.db.execute("INSERT INTO prices VALUES(?,?,?)", (it["uid"], ts, it["price"]))
                 new.append({**it, "model": model, "disc": disc})
             else:
@@ -512,7 +512,8 @@ def cycle(store: Store, full: bool, alert_min: float) -> None:
         except Exception as e:
             log(f"{name}: xəta {e}")
             continue
-        new = store.upsert(items, ts)
+        # tam skanda tapılan 'yeni' elan əslində köhnə ola bilər — yaşı məlum deyil
+        new = store.upsert(items, ts, fresh=not full)
         all_new += new
         if full:
             if complete:
