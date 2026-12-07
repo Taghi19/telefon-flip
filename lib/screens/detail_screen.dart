@@ -13,6 +13,7 @@ import '../sources.dart';
 import '../ui.dart';
 import 'compare_screen.dart';
 import 'inspector_card.dart';
+import 'market_card.dart';
 import 'results_screen.dart' show ago, GlassBackButton;
 
 class DetailScreen extends StatefulWidget {
@@ -321,6 +322,11 @@ class _DetailScreenState extends State<DetailScreen> {
                     child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(a), child: c),
                   ),
                   child: _verdict == null ? const SizedBox.shrink() : _VerdictCard(v: _verdict!),
+                ),
+                const SizedBox(height: 14),
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 215),
+                  child: MarketIntelCard(listing: l),
                 ),
                 const SizedBox(height: 14),
                 FadeSlideIn(
