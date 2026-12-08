@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'avto/car_store.dart';
+import 'bina/bina.dart';
 import 'favorites.dart';
 import 'market_intel.dart';
 import 'recent.dart';
 import 'screens/avto_screen.dart';
 import 'screens/bid_screen.dart';
+import 'screens/bina_screen.dart';
 import 'screens/journal_screen.dart';
 import 'screens/saved_screen.dart';
 import 'screens/search_screen.dart';
@@ -19,6 +21,7 @@ void main() {
   Favorites.instance.load();
   RecentPhones.instance.load();
   CarStore.instance.load();
+  HomeStore.instance.load();
   MarketIntel.instance.load();
   runApp(const TelefonFlipApp());
 }
@@ -53,6 +56,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _pages = [
     SearchScreen(),
     AvtoScreen(),
+    BinaScreen(),
     BidScreen(),
     SavedScreen(),
     JournalScreen(),
@@ -62,6 +66,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _tabs = [
     (Icons.search_rounded, 'Telefon'),
     (Icons.directions_car_rounded, 'Avto'),
+    (Icons.home_work_rounded, 'Bina'),
     (Icons.gavel_rounded, 'Bid'),
     (Icons.favorite_rounded, 'Saxlanılan'),
     (Icons.receipt_long_rounded, 'Jurnal'),
@@ -122,7 +127,7 @@ class _HomeShellState extends State<HomeShell> {
                           icon: _tabs[i].$1,
                           label: _tabs[i].$2,
                           active: i == _tab,
-                          badge: i == 3,
+                          badge: i == 4,
                         ),
                       ),
                     ),
