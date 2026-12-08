@@ -17,7 +17,9 @@ import 'ui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light.copyWith(
+    systemNavigationBarColor: AppColors.bg2,
+  ));
   Favorites.instance.load();
   RecentPhones.instance.load();
   CarStore.instance.load();
@@ -64,13 +66,13 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   static const _tabs = [
-    (Icons.search_rounded, 'Telefon'),
-    (Icons.directions_car_rounded, 'Avto'),
-    (Icons.home_work_rounded, 'Bina'),
+    (Icons.phone_iphone_rounded, 'Telefon'),
+    (Icons.directions_car_outlined, 'Avto'),
+    (Icons.apartment_rounded, 'Bina'),
     (Icons.gavel_rounded, 'Bid'),
-    (Icons.favorite_rounded, 'Saxlanılan'),
-    (Icons.receipt_long_rounded, 'Jurnal'),
-    (Icons.tune_rounded, 'Ayarlar'),
+    (Icons.bookmark_border_rounded, 'Saxlanılan'),
+    (Icons.receipt_long_outlined, 'Jurnal'),
+    (Icons.settings_outlined, 'Ayarlar'),
   ];
 
   @override
@@ -87,54 +89,40 @@ class _HomeShellState extends State<HomeShell> {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-        child: Glass(
-          blur: true,
-          radius: 30,
-          padding: const EdgeInsets.all(6),
-          child: LayoutBuilder(builder: (context, c) {
-            final w = c.maxWidth / _tabs.length;
-            return SizedBox(
-              height: 58,
-              child: Stack(children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 420),
-                  curve: Curves.easeOutBack,
-                  left: w * _tab,
-                  top: 0,
-                  bottom: 0,
-                  width: w,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: AppColors.accent,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [BoxShadow(color: fade(AppColors.violet, .55), blurRadius: 18)],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppColors.bg2,
+          border: Border(top: BorderSide(color: AppColors.border, width: .5)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 52,
+            child: Row(children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == _tab,
+                    label: _tabs[i].$2,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (i == _tab) return;
+                        HapticFeedback.selectionClick();
+                        setState(() => _tab = i);
+                      },
+                      child: _NavItem(
+                        icon: _tabs[i].$1,
+                        label: _tabs[i].$2,
+                        active: i == _tab,
+                        badge: i == 4,
+                      ),
                     ),
                   ),
                 ),
-                Row(children: [
-                  for (var i = 0; i < _tabs.length; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          if (i == _tab) return;
-                          HapticFeedback.selectionClick();
-                          setState(() => _tab = i);
-                        },
-                        child: _NavItem(
-                          icon: _tabs[i].$1,
-                          label: _tabs[i].$2,
-                          active: i == _tab,
-                          badge: i == 4,
-                        ),
-                      ),
-                    ),
-                ]),
-              ]),
-            );
-          }),
+            ]),
+          ),
         ),
       ),
     );
@@ -150,12 +138,8 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconW = AnimatedScale(
-      scale: active ? 1.12 : 1,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutBack,
-      child: Icon(icon, color: active ? Colors.white : AppColors.muted),
-    );
+    final c = active ? AppColors.green : AppColors.muted;
+    final iconW = Icon(icon, size: 23, color: c);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -166,7 +150,8 @@ class _NavItem extends StatelessWidget {
               final n = Favorites.instance.count;
               return Badge(
                 isLabelVisible: n > 0,
-                backgroundColor: AppColors.pink,
+                backgroundColor: AppColors.green,
+                textColor: AppColors.onGreen,
                 label: Text('$n'),
                 child: iconW,
               );
@@ -174,15 +159,14 @@ class _NavItem extends StatelessWidget {
           )
         else
           iconW,
-        const SizedBox(height: 2),
-        AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 250),
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            color: active ? Colors.white : AppColors.muted,
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(fontSize: 10, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: c),
           ),
-          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
         ),
       ],
     );
@@ -201,7 +185,7 @@ class _FadeOnShow extends StatefulWidget {
 
 class _FadeOnShowState extends State<_FadeOnShow> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 180), value: 1);
 
   @override
   void didUpdateWidget(_FadeOnShow old) {
@@ -223,7 +207,7 @@ class _FadeOnShowState extends State<_FadeOnShow> with SingleTickerProviderState
           final v = Curves.easeOutCubic.transform(_c.value);
           return Opacity(
             opacity: v,
-            child: Transform.translate(offset: Offset(0, (1 - v) * 16), child: child),
+            child: Transform.translate(offset: Offset(0, (1 - v) * 4), child: child),
           );
         },
       );

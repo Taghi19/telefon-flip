@@ -1,293 +1,323 @@
-/// Modern UI dəsti: aurora fon, şüşə kartlar, 3D əyilmə, animasiyalar.
+/// Telefon Flip dizayn sistemi.
+///
+/// Premium dark · fintech · marketplace. Əsas qaydalar:
+///  • Rəng funksional məna daşıyır: yaşıl = qazanc/müsbət, qırmızı = risk/mənfi,
+///    sarı = xəbərdarlıq. Qalan hər şey neytral tonlardadır.
+///  • Gradient, neon, parıltı və kölgə yoxdur. Kartlar düz fon + incə sərhəddir.
+///  • Radiuslar sabitdir ([AppRadius]); boşluqlar 4-lük şəbəkədədir ([AppSpace]).
+///  • Rəqəmlər sabit enli (tabular) göstərilir ki, qiymətlər "atılmasın".
+///
+/// Köhnə komponent adları (Glass, GradientButton, GlowChip, ...) API uyğunluğu
+/// üçün saxlanılıb — ekranlar dəyişmədən yeni görünüşə keçir.
 library;
 
-import 'dart:math' as math;
-import 'dart:ui' as ui;
-
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class AppColors {
-  static const bg1 = Color(0xFF060914);
-  static const bg2 = Color(0xFF120A2A);
-  static const blue = Color(0xFF3B82F6);
-  static const violet = Color(0xFF8B5CF6);
-  static const pink = Color(0xFFEC4899);
-  static const cyan = Color(0xFF22D3EE);
-  static const green = Color(0xFF22C55E);
-  static const red = Color(0xFFEF4444);
-  static const orange = Color(0xFFF59E0B);
-  static const text = Color(0xFFF4F5FB);
-  static const muted = Color(0xFF9AA3B8);
+// ───────────────────────── Tokenlər ─────────────────────────
 
+class AppColors {
+  // Səthlər
+  static const bg1 = Color(0xFF101312); // əsas fon
+  static const bg2 = Color(0xFF171C19); // ikinci fon, panellər, sheet-lər
+  static const card = Color(0xFF1D2420); // kart fonu
+  static const cardHi = Color(0xFF242C27); // basılı / seçilmiş kart
+  static const border = Color(0xFF303A34); // sərhəd, ayırıcı
+
+  // Mətn
+  static const text = Color(0xFFF5F7F5);
+  static const muted = Color(0xFF929B95);
+  static const faint = Color(0xFF5F6963);
+
+  // Funksional
+  static const green = Color(0xFF19C784); // brend, qazanc, müsbət
+  static const green2 = Color(0xFF0FA968);
+  static const orange = Color(0xFFF0B44D); // xəbərdarlıq
+  static const red = Color(0xFFEF6464); // risk, mənfi
+
+  // Köhnə dekorativ adlar → sakit neytral tonlar (ayrıca məna daşımır)
+  static const blue = Color(0xFF9DB0BC);
+  static const cyan = green;
+  static const violet = Color(0xFFB4BCB7);
+  static const pink = Color(0xFFC9D1CC);
+
+  /// Yalnız köhnə API üçün — demək olar ki, düz yaşıl.
   static const accent = LinearGradient(
-    colors: [blue, violet, pink],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
+    colors: [green, green2],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
   );
+
+  /// Yaşıl fon üstündə mətn
+  static const onGreen = Color(0xFF07130D);
+}
+
+class AppRadius {
+  static const xs = 6.0; // teqlər, nişanlar
+  static const sm = 10.0; // çiplər, input-lar, kiçik düymələr
+  static const md = 14.0; // kartlar, əsas düymə
+  static const lg = 20.0; // bottom sheet, modal
+}
+
+class AppSpace {
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+  static const xxl = 32.0;
+}
+
+class AppText {
+  static const tab = [FontFeature.tabularFigures()];
+
+  static const largeTitle =
+      TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -.6, color: AppColors.text);
+  static const title = TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.3, color: AppColors.text);
+  static const headline =
+      TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -.2, color: AppColors.text);
+  static const body = TextStyle(fontSize: 15, height: 1.4, color: AppColors.text);
+  static const callout = TextStyle(fontSize: 14, color: AppColors.text);
+  static const footnote = TextStyle(fontSize: 13, color: AppColors.muted);
+  static const caption = TextStyle(fontSize: 12, color: AppColors.muted);
+  static const overline =
+      TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .8, color: AppColors.muted);
+
+  /// Böyük qiymət (məs. MAX BID)
+  static const priceXL = TextStyle(
+      fontSize: 40, fontWeight: FontWeight.w700, letterSpacing: -1, fontFeatures: tab, color: AppColors.text);
+  static const priceL = TextStyle(
+      fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.5, fontFeatures: tab, color: AppColors.text);
+  static const priceM = TextStyle(
+      fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -.2, fontFeatures: tab, color: AppColors.text);
 }
 
 /// Rəngə şəffaflıq (bütün Flutter versiyalarında işləyir).
 Color fade(Color c, double opacity) => c.withAlpha((opacity.clamp(0, 1) * 255).round());
 
+// ───────────────────────── Tema ─────────────────────────
+
 ThemeData buildTheme() {
   final base = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    colorSchemeSeed: AppColors.violet,
+    colorScheme: const ColorScheme.dark(
+      primary: AppColors.green,
+      onPrimary: AppColors.onGreen,
+      secondary: AppColors.green,
+      onSecondary: AppColors.onGreen,
+      surface: AppColors.bg2,
+      onSurface: AppColors.text,
+      error: AppColors.red,
+      outline: AppColors.border,
+    ),
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
   );
+  OutlineInputBorder ob(Color c, [double w = 1]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderSide: BorderSide(color: c, width: w),
+      );
   return base.copyWith(
-    scaffoldBackgroundColor: Colors.transparent,
+    scaffoldBackgroundColor: AppColors.bg1,
     canvasColor: AppColors.bg2,
+    dividerColor: AppColors.border,
+    dividerTheme: const DividerThemeData(color: AppColors.border, thickness: .6, space: 1),
     textTheme: base.textTheme.apply(bodyColor: AppColors.text, displayColor: AppColors.text),
+    iconTheme: const IconThemeData(color: AppColors.muted, size: 20),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.bg1,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
       foregroundColor: AppColors.text,
     ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+    }),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xFF1E1B3A),
-      contentTextStyle: const TextStyle(color: AppColors.text),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      backgroundColor: AppColors.cardHi,
+      elevation: 0,
+      contentTextStyle: AppText.callout,
+      actionTextColor: AppColors.green,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        side: const BorderSide(color: AppColors.border),
+      ),
     ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.bg2,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.bg2,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      titleTextStyle: AppText.headline,
+      contentTextStyle: AppText.body,
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.green,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.green,
+      linearTrackColor: AppColors.border,
+      circularTrackColor: Colors.transparent,
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.green : null),
+      checkColor: WidgetStateProperty.all(AppColors.onGreen),
+      side: const BorderSide(color: AppColors.faint, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    ),
+    listTileTheme: const ListTileThemeData(iconColor: AppColors.muted, textColor: AppColors.text),
     sliderTheme: base.sliderTheme.copyWith(
-      activeTrackColor: AppColors.violet,
-      thumbColor: Colors.white,
-      inactiveTrackColor: fade(Colors.white, .12),
-      overlayColor: fade(AppColors.violet, .2),
-      trackHeight: 5,
+      activeTrackColor: AppColors.green,
+      thumbColor: AppColors.text,
+      inactiveTrackColor: AppColors.border,
+      overlayColor: fade(AppColors.green, .12),
+      trackHeight: 4,
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? Colors.white : AppColors.muted),
+      thumbColor: WidgetStateProperty.all(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? AppColors.violet : fade(Colors.white, .1)),
+          (s) => s.contains(WidgetState.selected) ? AppColors.green : AppColors.border),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: fade(Colors.white, .06),
-      hintStyle: const TextStyle(color: AppColors.muted),
+      fillColor: AppColors.card,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      hintStyle: const TextStyle(color: AppColors.faint),
       labelStyle: const TextStyle(color: AppColors.muted),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: fade(Colors.white, .1)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: fade(Colors.white, .1)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.violet, width: 1.6),
-      ),
+      floatingLabelStyle: const TextStyle(color: AppColors.green),
+      prefixIconColor: AppColors.muted,
+      suffixIconColor: AppColors.muted,
+      border: ob(AppColors.border),
+      enabledBorder: ob(AppColors.border),
+      focusedBorder: ob(AppColors.green, 1.2),
+      errorBorder: ob(AppColors.red),
+    ),
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: AppColors.green,
+      selectionColor: Color(0x5519C784),
+      selectionHandleColor: AppColors.green,
     ),
   );
 }
 
-// ───────────────────────── Aurora fon ─────────────────────────
+// ───────────────────────── Fon ─────────────────────────
 
-class AuroraBackground extends StatefulWidget {
+/// Əvvəllər hərəkətli aurora idi; indi sakit düz fon (performans üçün də yaxşıdır).
+class AuroraBackground extends StatelessWidget {
   const AuroraBackground({super.key, required this.child});
   final Widget child;
 
   @override
-  State<AuroraBackground> createState() => _AuroraBackgroundState();
+  Widget build(BuildContext context) => ColoredBox(color: AppColors.bg1, child: child);
 }
 
-class _AuroraBackgroundState extends State<AuroraBackground> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+// ───────────────────────── Kart ─────────────────────────
 
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  Widget _blob(Color color, double size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [fade(color, .45), fade(color, 0)]),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.bg1, AppColors.bg2, AppColors.bg1],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) {
-              final t = _c.value * 2 * math.pi;
-              final s = MediaQuery.sizeOf(context);
-              return Stack(children: [
-                Positioned(
-                  left: -120 + 60 * math.sin(t),
-                  top: -80 + 50 * math.cos(t),
-                  child: _blob(AppColors.violet, s.width * 1.1),
-                ),
-                Positioned(
-                  right: -160 + 70 * math.cos(t * 1.3),
-                  top: s.height * .30 + 60 * math.sin(t * .8),
-                  child: _blob(AppColors.blue, s.width * 1.0),
-                ),
-                Positioned(
-                  left: -100 + 50 * math.sin(t * .7),
-                  bottom: -140 + 60 * math.cos(t * 1.1),
-                  child: _blob(AppColors.pink, s.width * .9),
-                ),
-              ]);
-            },
-          ),
-        ),
-        Positioned.fill(child: widget.child),
-      ],
-    );
-  }
-}
-
-// ───────────────────────── Şüşə kart ─────────────────────────
-
+/// Standart kart: düz fon, incə sərhəd, kölgəsiz.
+/// [glow] artıq parıltı deyil — sərhədi funksional rəngə boyayır (məs. risk = qırmızı).
 class Glass extends StatelessWidget {
   const Glass({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.radius = 22,
+    this.padding = const EdgeInsets.all(AppSpace.lg),
+    this.radius = AppRadius.md,
     this.blur = false,
     this.borderColor,
     this.glow,
+    this.color,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
-  final bool blur;
+  final bool blur; // köhnə API — istifadə olunmur
   final Color? borderColor;
   final Color? glow;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final box = Container(
+    final r = radius > AppRadius.md ? AppRadius.md : radius;
+    final edge = borderColor ?? (glow != null ? fade(glow!, .45) : AppColors.border);
+    return Container(
       padding: padding,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: LinearGradient(
-          colors: [fade(Colors.white, .11), fade(Colors.white, .035)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: borderColor ?? fade(Colors.white, .12)),
+        color: color ?? AppColors.card,
+        borderRadius: BorderRadius.circular(r),
+        border: Border.all(color: edge, width: .8),
       ),
       child: child,
-    );
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(color: fade(Colors.black, .35), blurRadius: 24, offset: const Offset(0, 12)),
-          if (glow != null) BoxShadow(color: fade(glow!, .35), blurRadius: 28, spreadRadius: -4),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: blur
-            ? BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: box)
-            : box,
-      ),
     );
   }
 }
 
-// ───────────────────────── 3D əyilmə ─────────────────────────
+/// [Glass] üçün aydın ad.
+typedef AppCard = Glass;
 
-/// Barmaqla toxunanda kart barmağa doğru 3D əyilir, buraxanda geri qayıdır.
+// ───────────────────────── Basma reaksiyası ─────────────────────────
+
+/// Əvvəl 3D əyilmə idi; indi yüngül sıxılma + haptik.
 class Tilt3D extends StatefulWidget {
-  const Tilt3D({super.key, required this.child, this.onTap, this.maxAngle = .14});
+  const Tilt3D({super.key, required this.child, this.onTap, this.maxAngle = 0});
   final Widget child;
   final VoidCallback? onTap;
-  final double maxAngle;
+  final double maxAngle; // köhnə API
 
   @override
   State<Tilt3D> createState() => _Tilt3DState();
 }
 
 class _Tilt3DState extends State<Tilt3D> {
-  double _rx = 0, _ry = 0;
   bool _down = false;
 
-  void _update(Offset local, Size size) {
-    final dx = (local.dx / size.width - .5) * 2;
-    final dy = (local.dy / size.height - .5) * 2;
-    setState(() {
-      _ry = dx.clamp(-1, 1) * widget.maxAngle;
-      _rx = -dy.clamp(-1, 1) * widget.maxAngle;
-    });
-  }
-
-  void _reset() => setState(() {
-        _rx = 0;
-        _ry = 0;
-        _down = false;
-      });
-
   @override
-  Widget build(BuildContext context) {
-    final s = _down ? .965 : 1.0;
-    final m = Matrix4.identity()
-      ..setEntry(3, 2, .0012)
-      ..rotateX(_rx)
-      ..rotateY(_ry);
-    m.multiply(Matrix4.diagonal3Values(s, s, 1));
-    return LayoutBuilder(
-      builder: (context, c) => GestureDetector(
+  Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (d) {
-          _down = true;
-          _update(d.localPosition, Size(c.maxWidth, c.maxHeight.isFinite ? c.maxHeight : 120));
-        },
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
         onTapUp: (_) {
-          _reset();
+          setState(() => _down = false);
           if (widget.onTap != null) {
-            HapticFeedback.lightImpact();
+            HapticFeedback.selectionClick();
             widget.onTap!();
           }
         },
-        onTapCancel: _reset,
-        child: AnimatedContainer(
-          duration: Duration(milliseconds: _down ? 120 : 420),
-          curve: _down ? Curves.easeOut : Curves.elasticOut,
-          transformAlignment: Alignment.center,
-          transform: m,
-          child: widget.child,
+        child: AnimatedScale(
+          scale: _down ? .985 : 1,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          child: AnimatedOpacity(
+            opacity: _down ? .85 : 1,
+            duration: const Duration(milliseconds: 120),
+            child: widget.child,
+          ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 // ───────────────────────── Giriş animasiyası ─────────────────────────
 
+/// Qısa, sakit görünmə: 220 ms, 6 px yuxarı.
 class FadeSlideIn extends StatefulWidget {
-  const FadeSlideIn({super.key, required this.child, this.delay = Duration.zero, this.offset = 28});
+  const FadeSlideIn({super.key, required this.child, this.delay = Duration.zero, this.offset = 6});
   final Widget child;
   final Duration delay;
   final double offset;
@@ -297,16 +327,21 @@ class FadeSlideIn extends StatefulWidget {
 }
 
 class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
-  late final Animation<double> _a = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  late final Animation<double> _a = CurvedAnimation(parent: _c, curve: Curves.easeOut);
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(widget.delay, () {
-      if (mounted) _c.forward();
-    });
+    const cap = Duration(milliseconds: 160);
+    final d = widget.delay > cap ? cap : widget.delay;
+    if (d == Duration.zero) {
+      _c.forward();
+    } else {
+      Future.delayed(d, () {
+        if (mounted) _c.forward();
+      });
+    }
   }
 
   @override
@@ -316,26 +351,19 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   }
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _a,
-      child: widget.child,
-      builder: (context, child) {
-        final v = _a.value;
-        final m = Matrix4.translationValues(0, (1 - v) * widget.offset, 0)
-          ..setEntry(3, 2, .001)
-          ..rotateX((1 - v) * .35);
-        return Opacity(
-          opacity: v,
-          child: Transform(alignment: Alignment.topCenter, transform: m, child: child),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _a,
+        child: widget.child,
+        builder: (context, child) => Opacity(
+          opacity: _a.value,
+          child: Transform.translate(offset: Offset(0, (1 - _a.value) * widget.offset), child: child),
+        ),
+      );
 }
 
-// ───────────────────────── Gradient düymə ─────────────────────────
+// ───────────────────────── Düymələr ─────────────────────────
 
+/// Əsas düymə (primary). Düz yaşıl, parıltısız. [secondary] = kart fonu + sərhəd.
 class GradientButton extends StatefulWidget {
   const GradientButton({
     super.key,
@@ -344,97 +372,69 @@ class GradientButton extends StatefulWidget {
     this.onTap,
     this.loading = false,
     this.gradient = AppColors.accent,
-    this.height = 58,
+    this.height = 52,
+    this.secondary = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback? onTap;
   final bool loading;
-  final Gradient gradient;
+  final Gradient gradient; // köhnə API — rəngi müəyyən etmir
   final double height;
+  final bool secondary;
 
   @override
   State<GradientButton> createState() => _GradientButtonState();
 }
 
-class _GradientButtonState extends State<GradientButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _shine =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+class _GradientButtonState extends State<GradientButton> {
   bool _down = false;
-
-  @override
-  void dispose() {
-    _shine.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null && !widget.loading;
-    return GestureDetector(
-      onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-      onTapCancel: () => setState(() => _down = false),
-      onTapUp: enabled
-          ? (_) {
-              setState(() => _down = false);
-              HapticFeedback.mediumImpact();
-              widget.onTap!();
-            }
-          : null,
-      child: AnimatedScale(
-        scale: _down ? .95 : 1,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        child: Container(
-          height: widget.height,
-          decoration: BoxDecoration(
-            gradient: widget.gradient,
-            borderRadius: BorderRadius.circular(widget.height / 2),
-            boxShadow: [
-              BoxShadow(color: fade(AppColors.violet, enabled ? .55 : .2), blurRadius: 26, offset: const Offset(0, 10)),
-              BoxShadow(color: fade(AppColors.pink, enabled ? .30 : .1), blurRadius: 40, spreadRadius: -6),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(widget.height / 2),
-            child: Stack(
-              alignment: Alignment.center,
+    final sec = widget.secondary;
+    final active = enabled || widget.loading;
+    final bg = sec ? AppColors.card : (active ? AppColors.green : AppColors.border);
+    final fg = sec ? AppColors.text : (active ? AppColors.onGreen : AppColors.muted);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      child: GestureDetector(
+        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: enabled
+            ? (_) {
+                setState(() => _down = false);
+                HapticFeedback.lightImpact();
+                widget.onTap!();
+              }
+            : null,
+        child: AnimatedOpacity(
+          opacity: _down ? .8 : 1,
+          duration: const Duration(milliseconds: 100),
+          child: Container(
+            height: widget.height,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: sec ? Border.all(color: AppColors.border) : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Parıltı zolağı
-                Positioned.fill(
-                  child: AnimatedBuilder(
-                    animation: _shine,
-                    builder: (context, _) => FractionalTranslation(
-                      translation: Offset(_shine.value * 3 - 1.5, 0),
-                      child: Transform.rotate(
-                        angle: .35,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: [
-                              fade(Colors.white, 0),
-                              fade(Colors.white, .28),
-                              fade(Colors.white, 0),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.loading)
-                      const SizedBox(
-                          width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                    else
-                      Icon(widget.icon, color: Colors.white),
-                    const SizedBox(width: 10),
-                    Text(widget.label,
-                        style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: .3)),
-                  ],
+                if (widget.loading)
+                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                else
+                  Icon(widget.icon, color: fg, size: 20),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 16, letterSpacing: -.1)),
                 ),
               ],
             ),
@@ -454,245 +454,161 @@ class GlowChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutBack,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          gradient: selected ? AppColors.accent : null,
-          color: selected ? null : fade(Colors.white, .06),
-          border: Border.all(color: selected ? Colors.transparent : fade(Colors.white, .12)),
-          boxShadow: selected
-              ? [BoxShadow(color: fade(AppColors.violet, .45), blurRadius: 16, offset: const Offset(0, 6))]
-              : const [],
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            child: selected
-                ? const Padding(
-                    padding: EdgeInsets.only(right: 6),
-                    child: Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                  )
-                : const SizedBox.shrink(),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? fade(AppColors.green, .14) : AppColors.card,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: selected ? fade(AppColors.green, .6) : AppColors.border, width: .8),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: selected ? AppColors.green : AppColors.text,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                )),
           ),
-          Text(label,
-              style: TextStyle(
-                color: selected ? Colors.white : AppColors.text,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              )),
-        ]),
-      ),
-    );
-  }
+        ),
+      );
 }
 
-// ───────────────────────── 3D fırlanan telefon ─────────────────────────
+// ───────────────────────── Brend nişanları ─────────────────────────
 
-class Phone3D extends StatefulWidget {
+/// Əvvəl fırlanan 3D telefon idi. İndi sakit nişan; [spinning] = yüklənir.
+class Phone3D extends StatelessWidget {
   const Phone3D({super.key, this.size = 110, this.spinning = false});
   final double size;
   final bool spinning;
 
   @override
-  State<Phone3D> createState() => _Phone3DState();
-}
-
-class _Phone3DState extends State<Phone3D> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final h = widget.size;
-    final w = h * .52;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) {
-        final t = _c.value * 2 * math.pi;
-        final angle = widget.spinning ? _c.value * 2 * math.pi * 3 : math.sin(t) * .55;
-        final back = math.cos(angle) < 0;
-        final m = Matrix4.translationValues(0, math.sin(t * 2) * 5, 0)
-          ..setEntry(3, 2, .0025)
-          ..rotateY(angle)
-          ..rotateX(.12 + math.cos(t) * .06);
-        return Transform(
-          alignment: Alignment.center,
-          transform: m,
-          child: Container(
-            width: w,
-            height: h,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(w * .26),
-              gradient: back
-                  ? const LinearGradient(
-                      colors: [Color(0xFF3A3F55), Color(0xFF1B1E2C)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight)
-                  : const LinearGradient(
-                      colors: [AppColors.blue, AppColors.violet, AppColors.pink],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight),
-              border: Border.all(color: fade(Colors.white, .35), width: 1.6),
-              boxShadow: [
-                BoxShadow(color: fade(AppColors.violet, .55), blurRadius: 34, offset: const Offset(0, 16)),
-              ],
-            ),
-            child: back
-                ? Align(
-                    alignment: Alignment.topLeft,
-                    child: Container(
-                      margin: EdgeInsets.all(w * .1),
-                      width: w * .42,
-                      height: w * .42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F1220),
-                        borderRadius: BorderRadius.circular(w * .12),
-                        border: Border.all(color: fade(Colors.white, .2)),
-                      ),
-                      child: GridView.count(
-                        crossAxisCount: 2,
-                        padding: EdgeInsets.all(w * .04),
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: List.generate(
-                          3,
-                          (_) => Container(
-                            margin: EdgeInsets.all(w * .015),
-                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF2B3047)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                : Stack(children: [
-                    Align(
-                      alignment: const Alignment(0, -.88),
-                      child: Container(
-                        width: w * .34,
-                        height: w * .09,
-                        decoration: BoxDecoration(
-                          color: Colors.black,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                    ),
-                    Center(child: Icon(Icons.bolt_rounded, color: Colors.white, size: w * .45)),
-                  ]),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ───────────────────────── Ürək (saxla) düyməsi ─────────────────────────
-
-class HeartButton extends StatefulWidget {
-  const HeartButton({super.key, required this.saved, required this.onTap, this.size = 24});
-  final bool saved;
-  final VoidCallback onTap;
-  final double size;
-
-  @override
-  State<HeartButton> createState() => _HeartButtonState();
-}
-
-class _HeartButtonState extends State<HeartButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        HapticFeedback.mediumImpact();
-        _c.forward(from: 0);
-        widget.onTap();
-      },
-      child: Padding(
-        padding: const EdgeInsets.all(6),
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, child) {
-            final v = _c.value;
-            final scale = v == 0 ? 1.0 : 1 + math.sin(v * math.pi) * .45;
-            return Transform.scale(scale: scale, child: child);
-          },
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-            child: widget.saved
-                ? ShaderMask(
-                    key: const ValueKey(true),
-                    shaderCallback: (r) => AppColors.accent.createShader(r),
-                    child: Icon(Icons.favorite_rounded, size: widget.size, color: Colors.white),
-                  )
-                : Icon(Icons.favorite_border_rounded,
-                    key: const ValueKey(false), size: widget.size, color: AppColors.muted),
-          ),
-        ),
+    final s = size * .5;
+    return Container(
+      width: s,
+      height: s,
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Center(
+        child: spinning
+            ? SizedBox(width: s * .36, height: s * .36, child: const CircularProgressIndicator(strokeWidth: 2))
+            : Icon(Icons.phone_iphone_rounded, size: s * .5, color: AppColors.green),
       ),
     );
   }
 }
 
-// ───────────────────────── Kiçik köməkçilər ─────────────────────────
-
-class GradientText extends StatelessWidget {
-  const GradientText(this.text, {super.key, required this.style, this.gradient = AppColors.accent});
-  final String text;
-  final TextStyle style;
-  final Gradient gradient;
+/// Tətbiqin loqosu: yaşıl kvadrat içində flip işarəsi.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 28});
+  final double size;
 
   @override
-  Widget build(BuildContext context) => ShaderMask(
-        shaderCallback: (r) => gradient.createShader(Rect.fromLTWH(0, 0, r.width, r.height)),
-        child: Text(text, style: style.copyWith(color: Colors.white)),
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(size * .28)),
+        child: Icon(Icons.swap_vert_rounded, size: size * .66, color: AppColors.onGreen),
       );
 }
 
+// ───────────────────────── Saxla düyməsi ─────────────────────────
+
+class HeartButton extends StatelessWidget {
+  const HeartButton({super.key, required this.saved, required this.onTap, this.size = 22});
+  final bool saved;
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 150),
+            transitionBuilder: (c, a) => ScaleTransition(scale: Tween(begin: .8, end: 1.0).animate(a), child: c),
+            child: Icon(
+              saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              key: ValueKey(saved),
+              size: size,
+              color: saved ? AppColors.green : AppColors.muted,
+            ),
+          ),
+        ),
+      );
+}
+
+// ───────────────────────── Mətn və nişanlar ─────────────────────────
+
+/// Köhnə ad. Gradient yoxdur — düz mətn, rəqəmlər tabular.
+class GradientText extends StatelessWidget {
+  const GradientText(this.text, {super.key, required this.style, this.gradient, this.color});
+  final String text;
+  final TextStyle style;
+  final Gradient? gradient; // köhnə API
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: style.copyWith(
+          color: color ?? (style.color == null || style.color == Colors.white ? AppColors.text : style.color),
+          fontWeight: style.fontWeight == FontWeight.w900 ? FontWeight.w700 : style.fontWeight,
+          letterSpacing: style.letterSpacing ?? -.3,
+          fontFeatures: AppText.tab,
+        ),
+      );
+}
+
+/// Kiçik teq. Yalnız funksional rənglər (yaşıl/qırmızı/sarı) rəngli görünür.
 class Pill extends StatelessWidget {
   const Pill(this.text, {super.key, required this.color, this.icon});
   final String text;
   final Color color;
   final IconData? icon;
 
+  static bool _semantic(Color c) => c == AppColors.green || c == AppColors.red || c == AppColors.orange;
+
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: fade(color, .16),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: fade(color, .35)),
+  Widget build(BuildContext context) {
+    final sem = _semantic(color);
+    final fg = sem ? color : AppColors.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: sem ? fade(color, .12) : fade(AppColors.text, .05),
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 12, color: fg), const SizedBox(width: 4)],
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: fg, fontWeight: FontWeight.w500, fontFeatures: AppText.tab)),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 4)],
-          Text(text, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
-        ]),
-      );
+      ]),
+    );
+  }
 }
 
-/// Qiymət endirimi nişanı — parlayan.
+/// Bazardan fərq nişanı: −18% (yaşıl = ucuz), +6% (qırmızı = baha).
 class DiscountBadge extends StatelessWidget {
   const DiscountBadge(this.discount, {super.key, this.big = false});
   final double discount;
@@ -703,83 +619,201 @@ class DiscountBadge extends StatelessWidget {
     final good = discount > 0;
     final c = good ? AppColors.green : AppColors.red;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: big ? 12 : 8, vertical: big ? 6 : 4),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [fade(c, .9), fade(c, .6)]),
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [BoxShadow(color: fade(c, .5), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
+      padding: EdgeInsets.symmetric(horizontal: big ? 10 : 6, vertical: big ? 5 : 3),
+      decoration: BoxDecoration(color: fade(c, .14), borderRadius: BorderRadius.circular(AppRadius.xs)),
       child: Text(
         '${good ? '−' : '+'}${(discount.abs() * 100).round()}%',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: big ? 16 : 12),
+        style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: big ? 15 : 12, fontFeatures: AppText.tab),
       ),
     );
   }
 }
 
-Route<T> fadeScaleRoute<T>(Widget page) => PageRouteBuilder<T>(
-      transitionDuration: const Duration(milliseconds: 480),
-      reverseTransitionDuration: const Duration(milliseconds: 360),
-      pageBuilder: (_, __, ___) => AuroraBackground(child: page),
-      transitionsBuilder: (_, a, __, child) {
-        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-        return FadeTransition(
-          opacity: c,
-          child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(c), child: child),
-        );
-      },
-    );
+// ───────────────────────── Ümumi komponentlər ─────────────────────────
 
-/// Kölgəli şəkil yer tutucusu.
+/// Bölmə başlığı: "BAZAR MƏLUMATLARI" + istəyə görə sağda əməliyyat.
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title,
+      {super.key, this.trailing, this.padding = const EdgeInsets.fromLTRB(4, 20, 4, 8)});
+  final String title;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: padding,
+        child: Row(children: [
+          Expanded(child: Text(title.toUpperCase(), style: AppText.overline)),
+          if (trailing != null) trailing!,
+        ]),
+      );
+}
+
+/// Ekran başlığı (iOS large title üslubu).
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle(this.title, {super.key, this.subtitle, this.leading, this.trailing});
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: Row(children: [
+          if (leading != null) ...[leading!, const SizedBox(width: AppSpace.md)],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: AppText.largeTitle),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!, style: AppText.footnote),
+              ],
+            ]),
+          ),
+          if (trailing != null) trailing!,
+        ]),
+      );
+}
+
+/// Göstərici xanası: kiçik ad + böyük rəqəm (+ istəyə görə izah).
+class StatTile extends StatelessWidget {
+  const StatTile({super.key, required this.label, required this.value, this.hint, this.color, this.icon});
+  final String label;
+  final String value;
+  final String? hint;
+  final Color? color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (icon != null) ...[Icon(icon, size: 14, color: AppColors.muted), const SizedBox(width: 6)],
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption)),
+          ]),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: AppText.priceM.copyWith(color: color ?? AppColors.text)),
+          ),
+          if (hint != null) ...[
+            const SizedBox(height: 2),
+            Text(hint!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption),
+          ],
+        ]),
+      );
+}
+
+/// Açar–dəyər sətri (cədvəl üslubu).
+class KeyValueRow extends StatelessWidget {
+  const KeyValueRow(this.label, this.value, {super.key, this.color, this.bold = false});
+  final String label;
+  final String value;
+  final Color? color;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(label, style: AppText.callout.copyWith(color: AppColors.muted))),
+          const SizedBox(width: AppSpace.md),
+          Text(value,
+              textAlign: TextAlign.right,
+              style: AppText.callout.copyWith(
+                color: color ?? AppColors.text,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                fontFeatures: AppText.tab,
+              )),
+        ]),
+      );
+}
+
+/// Boş vəziyyət.
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, this.message, this.action});
+  final IconData icon;
+  final String title;
+  final String? message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 36, color: AppColors.faint),
+          const SizedBox(height: AppSpace.md),
+          Text(title, textAlign: TextAlign.center, style: AppText.headline),
+          if (message != null) ...[
+            const SizedBox(height: 6),
+            Text(message!, textAlign: TextAlign.center, style: AppText.footnote),
+          ],
+          if (action != null) ...[const SizedBox(height: AppSpace.lg), action!],
+        ]),
+      );
+}
+
+/// Xəta vəziyyəti — yenidən cəhd düyməsi ilə.
+class ErrorState extends StatelessWidget {
+  const ErrorState({super.key, required this.message, this.onRetry});
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        borderColor: fade(AppColors.orange, .4),
+        child: Row(children: [
+          const Icon(Icons.error_outline_rounded, color: AppColors.orange, size: 20),
+          const SizedBox(width: AppSpace.md),
+          Expanded(child: Text(message, style: AppText.callout)),
+          if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Yenidən')),
+        ]),
+      );
+}
+
+/// Ayarlar üslubunda qruplaşdırılmış siyahı.
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({super.key, this.title, required this.children, this.footer});
+  final String? title;
+  final List<Widget> children;
+  final String? footer;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (title != null) SectionHeader(title!),
+        Glass(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(indent: AppSpace.lg),
+              children[i],
+            ],
+          ]),
+        ),
+        if (footer != null)
+          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(footer!, style: AppText.caption)),
+      ]);
+}
+
+// ───────────────────────── Keçid və şəkil ─────────────────────────
+
+/// iOS üslubunda səhifə keçidi (kənardan sürüşdürüb geri qayıtmaq işləyir).
+Route<T> fadeScaleRoute<T>(Widget page) => CupertinoPageRoute<T>(builder: (_) => page);
+
+/// Şəkil, yer tutucusu ilə.
 Widget netImage(String? url, {BoxFit fit = BoxFit.cover}) {
-  if (url == null || url.isEmpty) {
-    return Container(
-      color: fade(Colors.white, .05),
-      child: const Icon(Icons.phone_iphone_rounded, color: AppColors.muted),
-    );
-  }
+  Widget ph(IconData i) =>
+      ColoredBox(color: AppColors.bg2, child: Center(child: Icon(i, color: AppColors.faint, size: 22)));
+  if (url == null || url.isEmpty) return ph(Icons.image_outlined);
   return Image.network(
     url,
     fit: fit,
-    loadingBuilder: (c, child, p) => p == null
-        ? child
-        : Container(color: fade(Colors.white, .05), child: const Center(child: _Dots())),
-    errorBuilder: (_, __, ___) => Container(
-      color: fade(Colors.white, .05),
-      child: const Icon(Icons.broken_image_outlined, color: AppColors.muted),
-    ),
+    gaplessPlayback: true,
+    loadingBuilder: (c, child, p) =>
+        p == null ? child : Stack(fit: StackFit.expand, children: [ph(Icons.image_outlined), child]),
+    errorBuilder: (_, __, ___) => ph(Icons.broken_image_outlined),
   );
-}
-
-class _Dots extends StatefulWidget {
-  const _Dots();
-  @override
-  State<_Dots> createState() => _DotsState();
-}
-
-class _DotsState extends State<_Dots> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(3, (i) {
-            final v = math.sin((_c.value * 2 * math.pi) - i * .8) * .5 + .5;
-            return Container(
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: fade(Colors.white, .25 + v * .6)),
-            );
-          }),
-        ),
-      );
 }
