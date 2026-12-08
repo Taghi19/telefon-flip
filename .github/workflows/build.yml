@@ -21,6 +21,7 @@ jobs:
           cp -R lib app/lib
           cp pubspec.yaml app/pubspec.yaml
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Telefon Flip'" app/ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'Telefon Flip-i Face ID ilə kilidləmək üçün'" app/ios/Runner/Info.plist
 
       - name: Kod yoxlaması
         working-directory: app
@@ -58,6 +59,7 @@ jobs:
           flutter create --org az.taghi --project-name telefon_flip --platforms android app
           rm -rf app/lib && cp -R lib app/lib && cp pubspec.yaml app/pubspec.yaml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' app/android/app/src/main/AndroidManifest.xml
+          find app/android -name MainActivity.kt -exec sed -i 's/FlutterActivity/FlutterFragmentActivity/g' {} +
           cd app && flutter pub get && flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
