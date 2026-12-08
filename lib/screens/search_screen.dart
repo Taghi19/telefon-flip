@@ -3,10 +3,13 @@ import 'package:flutter/services.dart';
 
 import '../favorites.dart';
 import '../models.dart';
+import '../recent.dart';
 import '../search_service.dart';
 import '../settings.dart';
 import '../ui.dart';
+import 'compare_screen.dart';
 import 'results_screen.dart';
+import 'saved_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -370,16 +373,41 @@ class _SearchScreenState extends State<SearchScreen> {
                 const BrandMark(size: 30),
                 const SizedBox(width: 10),
                 const Expanded(child: Text('Telefon Flip', style: AppText.title)),
-                ListenableBuilder(
-                  listenable: Favorites.instance,
-                  builder: (context, _) => Favorites.instance.count == 0
-                      ? const SizedBox.shrink()
-                      : Pill('${Favorites.instance.count} saxlanılıb',
-                          color: AppColors.muted, icon: Icons.bookmark_rounded),
-                ),
               ]),
               const SizedBox(height: 4),
               const Text('tap.az və lalafo-da bazardan ucuz iPhone-lar', style: AppText.footnote),
+              const SizedBox(height: AppSpace.lg),
+              ListenableBuilder(
+                listenable: Listenable.merge([Favorites.instance, RecentPhones.instance, phoneCompare]),
+                builder: (context, _) => Row(children: [
+                  Expanded(
+                    child: ShortcutTile(
+                      icon: Icons.bookmark_rounded,
+                      label: 'Saxlanılan',
+                      count: Favorites.instance.count,
+                      onTap: () => Navigator.of(context).push(fadeScaleRoute(const PhoneSavedScreen())),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: ShortcutTile(
+                      icon: Icons.history_rounded,
+                      label: 'Baxılan',
+                      count: RecentPhones.instance.items.length,
+                      onTap: () => Navigator.of(context).push(fadeScaleRoute(const PhoneRecentScreen())),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: ShortcutTile(
+                      icon: Icons.compare_arrows_rounded,
+                      label: 'Müqayisə',
+                      count: phoneCompare.count,
+                      onTap: () => Navigator.of(context).push(fadeScaleRoute(const PhoneCompareScreen())),
+                    ),
+                  ),
+                ]),
+              ),
               const SizedBox(height: AppSpace.lg),
 
               // ── Axtarış sətri ──

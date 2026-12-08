@@ -180,21 +180,8 @@ class _AvtoScreenState extends State<AvtoScreen> {
         ),
       );
 
-  Widget _shortcut(IconData icon, String label, int n, Color c, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Glass(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          child: Row(children: [
-            Icon(icon, color: c, size: 18),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(label,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            Text('$n', style: TextStyle(color: c, fontWeight: FontWeight.w800)),
-          ]),
-        ),
-      );
+  Widget _shortcut(IconData icon, String label, int n, Color c, VoidCallback onTap) =>
+      ShortcutTile(icon: icon, label: label, count: n, onTap: onTap);
 
   Widget _two(TextEditingController a, String la, TextEditingController b, String lb) => Row(children: [
         Expanded(
@@ -278,7 +265,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
                 final st = CarStore.instance;
                 return Row(children: [
                   Expanded(
-                    child: _shortcut(Icons.favorite_rounded, 'Sevimli', st.favorites.length, AppColors.pink,
+                    child: _shortcut(Icons.bookmark_rounded, 'Saxlanılan', st.favorites.length, AppColors.pink,
                         () => Navigator.of(context).push(fadeScaleRoute(const CarListScreen(favorites: true)))),
                   ),
                   const SizedBox(width: 8),
