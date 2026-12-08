@@ -67,6 +67,10 @@ class MarketIntel extends ChangeNotifier {
   DateTime? get updated => DateTime.tryParse('${_data['updated'] ?? ''}')?.toLocal();
   DateTime? get since => DateTime.tryParse('${_data['since'] ?? ''}')?.toLocal();
   bool get bootstrapped => _data['bootstrapped'] == true;
+  bool get loading => _loading;
+  DateTime? get fetched => _fetched;
+  int get modelCount => (_data['models'] as Map?)?.length ?? 0;
+  int get signalCount => (_data['listings'] as Map?)?.length ?? 0;
 
   ModelMarket? model(String? key) {
     if (key == null) return null;

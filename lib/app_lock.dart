@@ -1,0 +1,156 @@
+/// Face ID / Touch ID / kod ilə tətbiq kilidi.
+///
+/// Açıq olanda: tətbiq açılanda və 30 saniyədən çox arxa fonda qalıb
+/// qayıdanda kimlik yoxlanır. Ayar telefonda saxlanılır.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'ui.dart';
+
+class AppLock {
+  static const _key = 'app_lock_v1';
+  static final _auth = LocalAuthentication();
+
+  /// Arxa fonda bu qədərdən çox qalanda yenidən kilidlənir.
+  static const relockAfter = Duration(seconds: 30);
+
+  static Future<bool> enabled() async => (await SharedPreferences.getInstance()).getBool(_key) ?? false;
+
+  static Future<void> setEnabled(bool v) async => (await SharedPreferences.getInstance()).setBool(_key, v);
+
+  /// Telefonda biometrik və ya kod kilidi qurulubmu
+  static Future<bool> available() async {
+    try {
+      return await _auth.isDeviceSupported();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// "Face ID", "Touch ID" və ya "kod"
+  static Future<String> methodName() async {
+    try {
+      final t = await _auth.getAvailableBiometrics();
+      if (t.contains(BiometricType.face)) return 'Face ID';
+      if (t.contains(BiometricType.fingerprint)) return 'Touch ID';
+    } catch (_) {}
+    return 'kod';
+  }
+
+  static Future<bool> authenticate(String reason) async {
+    try {
+      return await _auth.authenticate(localizedReason: reason);
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// Bütün tətbiqi bürüyür; kilid açıq olanda məzmunu örtür.
+class LockGate extends StatefulWidget {
+  const LockGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<LockGate> createState() => _LockGateState();
+}
+
+class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
+  bool? _locked; // null = hələ yoxlanmayıb
+  bool _authing = false;
+  DateTime? _pausedAt;
+  String _method = 'Face ID';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _init();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _init() async {
+    final on = await AppLock.enabled();
+    if (on) _method = await AppLock.methodName();
+    if (!mounted) return;
+    setState(() => _locked = on);
+    if (on) _unlock();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _pausedAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final away = _pausedAt;
+      _pausedAt = null;
+      if (away != null && DateTime.now().difference(away) > AppLock.relockAfter && _locked == false) {
+        AppLock.enabled().then((on) {
+          if (on && mounted) {
+            setState(() => _locked = true);
+            _unlock();
+          }
+        });
+      }
+    }
+  }
+
+  Future<void> _unlock() async {
+    if (_authing) return;
+    setState(() => _authing = true);
+    final ok = await AppLock.authenticate('Telefon Flip-i açmaq üçün');
+    if (!mounted) return;
+    setState(() {
+      _authing = false;
+      if (ok) _locked = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = _locked;
+    return Stack(children: [
+      widget.child,
+      if (locked != false)
+        Positioned.fill(
+          child: Listener(
+           behavior: HitTestBehavior.opaque,
+           child: ColoredBox(
+            color: AppColors.bg1,
+            child: locked == null
+                ? const SizedBox.shrink()
+                : SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpace.xl),
+                      child: Column(children: [
+                        const Spacer(flex: 3),
+                        const BrandMark(size: 56),
+                        const SizedBox(height: AppSpace.lg),
+                        const Text('Telefon Flip', style: AppText.title),
+                        const SizedBox(height: 6),
+                        const Text('Tətbiq kilidlidir', style: AppText.footnote),
+                        const Spacer(flex: 4),
+                        GradientButton(
+                          label: '$_method ilə aç',
+                          icon: _method == 'Face ID' ? Icons.face_rounded : Icons.lock_open_rounded,
+                          loading: _authing,
+                          onTap: _unlock,
+                        ),
+                        const SizedBox(height: AppSpace.lg),
+                      ]),
+                    ),
+                  ),
+           ),
+          ),
+        ),
+    ]);
+  }
+}

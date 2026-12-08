@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_lock.dart';
 import 'avto/car_store.dart';
 import 'bina/bina.dart';
 import 'favorites.dart';
@@ -10,7 +11,6 @@ import 'screens/avto_screen.dart';
 import 'screens/bid_screen.dart';
 import 'screens/bina_screen.dart';
 import 'screens/journal_screen.dart';
-import 'screens/saved_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'ui.dart';
@@ -40,7 +40,7 @@ class TelefonFlipApp extends StatelessWidget {
       darkTheme: buildTheme(),
       themeMode: ThemeMode.dark,
       builder: (context, child) => AuroraBackground(child: child ?? const SizedBox()),
-      home: const HomeShell(),
+      home: const LockGate(child: HomeShell()),
     );
   }
 }
@@ -60,7 +60,6 @@ class _HomeShellState extends State<HomeShell> {
     AvtoScreen(),
     BinaScreen(),
     BidScreen(),
-    SavedScreen(),
     JournalScreen(),
     SettingsScreen(),
   ];
@@ -70,7 +69,6 @@ class _HomeShellState extends State<HomeShell> {
     (Icons.directions_car_outlined, 'Avto'),
     (Icons.apartment_rounded, 'Bina'),
     (Icons.gavel_rounded, 'Bid'),
-    (Icons.bookmark_border_rounded, 'Saxlanılan'),
     (Icons.receipt_long_outlined, 'Jurnal'),
     (Icons.settings_outlined, 'Ayarlar'),
   ];
@@ -116,7 +114,6 @@ class _HomeShellState extends State<HomeShell> {
                         icon: _tabs[i].$1,
                         label: _tabs[i].$2,
                         active: i == _tab,
-                        badge: i == 4,
                       ),
                     ),
                   ),

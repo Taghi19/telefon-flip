@@ -8,6 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 
+/// Tətbiqin versiyası (pubspec.yaml ilə eyni saxla).
+const kAppVersion = '1.11.0';
+
 class AppSettings {
   static const _secure = FlutterSecureStorage();
 

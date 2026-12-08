@@ -707,6 +707,40 @@ class StatTile extends StatelessWidget {
       );
 }
 
+/// Bölmə daxilində qısa keçid: Saxlanılan / Baxılan / Müqayisə.
+class ShortcutTile extends StatelessWidget {
+  const ShortcutTile({super.key, required this.icon, required this.label, required this.count, required this.onTap});
+  final IconData icon;
+  final String label;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: '$label, $count',
+        child: Tilt3D(
+          onTap: onTap,
+          child: Glass(
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(icon, size: 18, color: count > 0 ? AppColors.green : AppColors.muted),
+                const Spacer(),
+                Text('$count',
+                    style: AppText.headline.copyWith(
+                      fontFeatures: AppText.tab,
+                      color: count > 0 ? AppColors.text : AppColors.faint,
+                    )),
+              ]),
+              const SizedBox(height: 6),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.footnote),
+            ]),
+          ),
+        ),
+      );
+}
+
 /// Açar–dəyər sətri (cədvəl üslubu).
 class KeyValueRow extends StatelessWidget {
   const KeyValueRow(this.label, this.value, {super.key, this.color, this.bold = false});
