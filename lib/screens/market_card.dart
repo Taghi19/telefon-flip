@@ -182,7 +182,7 @@ class MarketPills extends StatelessWidget {
           final s = mi.listing(l.uid);
           final pills = <Widget>[
             if (m?.fastHours != null && (l.discount ?? 0) >= .12)
-              Pill('⚡ ~${_hours(m!.fastHours!)} gedir', color: AppColors.orange),
+              Pill('~${_hours(m!.fastHours!)} gedir', color: AppColors.orange, icon: Icons.bolt_rounded),
             if (s != null && s.dup > 0) const Pill('şəkil başqa elanda', color: AppColors.red),
             if (s != null && s.relist > 0) Pill('${s.relist + 1}-ci dəfə', color: AppColors.orange),
             if (s != null && s.drops.length >= 2) Pill('${s.drops.length - 1}× endirib', color: AppColors.green),

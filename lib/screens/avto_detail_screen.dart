@@ -456,14 +456,14 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [color, fade(color, .7)]),
-                borderRadius: BorderRadius.circular(14),
+                color: fade(color, .16),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, color: Colors.white, size: 20),
+                Icon(icon, color: color, size: 20),
                 const SizedBox(width: 6),
                 Text(v.verdict,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 17)),
               ]),
             ),
             const SizedBox(width: 12),

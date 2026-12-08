@@ -19,13 +19,21 @@ class GlassBackButton extends StatelessWidget {
   const GlassBackButton({super.key});
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () => Navigator.of(context).maybePop(),
-        child: const Glass(
-          blur: true,
-          radius: 16,
-          padding: EdgeInsets.all(10),
-          child: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.text),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Geri',
+        child: GestureDetector(
+          onTap: () => Navigator.of(context).maybePop(),
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: fade(AppColors.bg1, .72),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: AppColors.border, width: .8),
+            ),
+            child: const Icon(Icons.chevron_left_rounded, size: 24, color: AppColors.text),
+          ),
         ),
       );
 }
@@ -38,53 +46,46 @@ class ResultsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = result.items;
     final top = MediaQuery.paddingOf(context).top;
+    final cheap = items.where((l) => (l.discount ?? 0) >= .15).length;
     return Scaffold(
       body: ListView.builder(
-        padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
         itemCount: items.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: FadeSlideIn(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const GlassBackButton(),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: items.length.toDouble()),
-                        duration: const Duration(milliseconds: 900),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, v, _) => GradientText('${v.round()} uyğun elan',
-                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-                      ),
-                      Text(
-                        '${result.scanned} elana baxıldı',
-                        style: const TextStyle(color: AppColors.muted),
-                      ),
-                      for (final e in result.errors)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Pill(e, color: AppColors.orange, icon: Icons.warning_amber_rounded),
-                        ),
-                      if (items.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 40),
-                          child: Text('Uyğun elan tapılmadı.\nFiltrləri genişləndir.',
-                              style: TextStyle(color: AppColors.muted)),
-                        ),
-                    ]),
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const GlassBackButton(),
+                const SizedBox(height: AppSpace.md),
+                Text('${items.length} elan', style: AppText.largeTitle.copyWith(fontFeatures: AppText.tab)),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    '${result.scanned} elan yoxlanıldı',
+                    if (cheap > 0) '$cheap-i bazardan ≥15% ucuz',
+                  ].join(' · '),
+                  style: AppText.footnote,
+                ),
+                for (final e in result.errors)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.sm),
+                    child: ErrorState(message: e),
                   ),
-                ]),
-              ),
+                if (items.isEmpty)
+                  const EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'Uyğun elan tapılmadı',
+                    message: 'Filtrləri genişləndir: daha çox model, böyük qiymət aralığı və ya kiçik ucuzluq faizi.',
+                  ),
+              ]),
             );
           }
           final l = items[i - 1];
           return Padding(
-            padding: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
             child: FadeSlideIn(
-              delay: Duration(milliseconds: 70 * (i < 10 ? i : 2)),
+              delay: Duration(milliseconds: 25 * (i < 8 ? i : 0)),
               child: ListingCard(l: l),
             ),
           );
@@ -94,7 +95,7 @@ class ResultsScreen extends StatelessWidget {
   }
 }
 
-/// Elan kartı — 3D əyilir, şəkil Hero ilə detala uçur, ürəklə saxlanılır.
+/// Elan kartı: şəkil, model, qiymət + bazar fərqi, mənbə və vaxt, ən vacib siqnallar.
 class ListingCard extends StatelessWidget {
   const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra});
   final Listing l;
@@ -104,24 +105,26 @@ class ListingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = l.discount;
-    final good = d != null && d > .1;
+    final flags = [
+      for (final r in l.redFlags) Pill(r, color: AppColors.red),
+      for (final w in l.warnings) Pill(w, color: AppColors.orange),
+    ];
     return Tilt3D(
       onTap: () => Navigator.of(context).push(fadeScaleRoute(DetailScreen(listing: l, heroTag: '$heroPrefix${l.uid}'))),
       child: Glass(
-        padding: const EdgeInsets.all(12),
-        glow: good ? AppColors.violet : null,
-        borderColor: good ? fade(AppColors.violet, .45) : null,
+        padding: const EdgeInsets.all(AppSpace.md),
+        borderColor: l.redFlags.isNotEmpty ? fade(AppColors.red, .35) : null,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Hero(
               tag: '$heroPrefix${l.uid}',
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: SizedBox(width: 96, height: 96, child: netImage(l.thumb)),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: SizedBox(width: 84, height: 84, child: netImage(l.thumb)),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,60 +134,55 @@ class ListingCard extends StatelessWidget {
                       child: Text(l.modelKey ?? l.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, height: 1.25)),
                     ),
                     ListenableBuilder(
                       listenable: Favorites.instance,
-                      builder: (context, _) => HeartButton(
-                        size: 22,
-                        saved: Favorites.instance.isSaved(l),
-                        onTap: () async {
-                          final s = await Favorites.instance.toggle(l);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(SnackBar(
-                                  duration: const Duration(milliseconds: 1200),
-                                  content: Text(s ? '💜 Saxlanıldı' : 'Silindi')));
-                          }
-                        },
+                      builder: (context, _) => Transform.translate(
+                        offset: const Offset(6, -6),
+                        child: HeartButton(
+                          size: 20,
+                          saved: Favorites.instance.isSaved(l),
+                          onTap: () async {
+                            final s = await Favorites.instance.toggle(l);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(SnackBar(
+                                    duration: const Duration(milliseconds: 1200),
+                                    content: Text(s ? 'Saxlanıldı' : 'Saxlanılanlardan silindi')));
+                            }
+                          },
+                        ),
                       ),
                     ),
                   ]),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    GradientText('${l.price} ₼',
-                        style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-                    const SizedBox(width: 8),
+                    Text('${l.price} ₼', style: AppText.priceM),
+                    const SizedBox(width: AppSpace.sm),
                     if (l.median != null)
                       Flexible(
-                        child: Text('~${l.median!.round()} ₼',
+                        child: Text('bazar ~${l.median!.round()} ₼',
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: AppColors.muted, decoration: TextDecoration.lineThrough, fontSize: 13)),
+                            style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
                       ),
                     const Spacer(),
                     if (d != null) DiscountBadge(d),
                   ]),
                   const SizedBox(height: 4),
-                  Row(children: [
-                    Icon(l.source == Source.tapaz ? Icons.storefront_rounded : Icons.local_offer_rounded,
-                        size: 13, color: AppColors.muted),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        [l.source.label, if (l.city.isNotEmpty) l.city, ago(l.updatedAt)].join(' · '),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                      ),
-                    ),
-                  ]),
-                  if (l.redFlags.isNotEmpty || l.warnings.isNotEmpty)
+                  Text(
+                    [l.source.label, if (l.city.isNotEmpty) l.city, ago(l.updatedAt)].where((e) => e.isNotEmpty).join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption,
+                  ),
+                  if (flags.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Wrap(spacing: 4, runSpacing: 4, children: [
-                        for (final r in l.redFlags) Pill(r, color: AppColors.red),
-                        for (final w in l.warnings) Pill(w, color: AppColors.orange),
+                        ...flags.take(2),
+                        if (flags.length > 2) Pill('+${flags.length - 2}', color: AppColors.muted),
                       ]),
                     ),
                   MarketPills(listing: l),
