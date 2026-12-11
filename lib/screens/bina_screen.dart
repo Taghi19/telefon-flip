@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../avto/car_models.dart' show fmtNum;
 import '../bina/bina.dart';
+import '../location_card.dart';
+import '../metro.dart';
 import '../share.dart';
 import '../ui.dart';
 import 'results_screen.dart' show GlassBackButton;
@@ -713,7 +715,7 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
   void initState() {
     super.initState();
     HomeStore.instance.addRecent(l);
-    if (l.description == null || l.photos.isEmpty) _loadDetails();
+    if (l.description == null || l.photos.isEmpty || !l.hasCoords) _loadDetails();
   }
 
   Future<void> _loadDetails() async {
@@ -755,6 +757,50 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
         onTap: onTap,
         child: Glass(blur: true, radius: 16, padding: const EdgeInsets.all(10), child: Icon(icon, size: 20, color: AppColors.text)),
       );
+
+  /// Ən yaxın 2 metro stansiyası: məsafə və piyada vaxtı. Toxunanda piyada marşrut açılır.
+  Widget? _metroRows() {
+    if (!l.hasCoords || (l.city.isNotEmpty && l.city != 'Bakı')) return null;
+    final near = nearestMetro(l.lat!, l.lng!);
+    if (near.isEmpty) return null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(children: [
+        for (final m in near)
+          InkWell(
+            onTap: () => _open(m.walkUrl(l.lat!, l.lng!)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpace.lg, 8, AppSpace.lg, 8),
+              child: Row(children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(5)),
+                  child: const Text('M',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11, height: 1)),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text('${m.station.name} m.',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.callout),
+                ),
+                Text(
+                  m.walkable ? '${m.distanceText} · ~${m.walkMinutes} dəq' : m.distanceText,
+                  style: AppText.callout.copyWith(
+                    color: m.walkMinutes <= 10 ? AppColors.green : AppColors.muted,
+                    fontFeatures: AppText.tab,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(m.walkable ? Icons.directions_walk_rounded : Icons.directions_bus_outlined,
+                    size: 16, color: AppColors.faint),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
 
   Widget _row(String k, String v) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
@@ -865,10 +911,19 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
                   _row('Təmir', l.hasRepair ? 'var' : 'yoxdur'),
                   if (l.deal == Deal.sale) _row('Kupça', l.hasBillOfSale ? 'var' : 'yoxdur'),
                   if (l.deal == Deal.sale) _row('İpoteka', l.hasMortgage ? 'mümkündür' : 'yox'),
-                  if ((l.address ?? '').isNotEmpty) _row('Ünvan', l.address!),
                   if (l.residence != null && l.residence!.isNotEmpty) _row('Kompleks', l.residence!),
                   if (l.agency != null && l.agency!.isNotEmpty) _row('Agentlik', l.agency!),
                 ]),
+              ),
+              const SizedBox(height: 14),
+              LocationCard(
+                mapsUrl: l.mapsUrl,
+                lat: l.lat,
+                lng: l.lng,
+                title: l.address,
+                subtitle: [l.location, if (l.city.isNotEmpty) l.city].where((e) => e.isNotEmpty).join(', '),
+                loading: _loading,
+                extra: _metroRows(),
               ),
               const SizedBox(height: 14),
               Glass(
