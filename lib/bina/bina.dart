@@ -155,6 +155,9 @@ class HomeListing {
   DateTime? updatedAt;
   String? thumb;
 
+  /// Dəqiq koordinatlar (elan açılanda yüklənir)
+  double? lat, lng;
+
   // Detallardan
   String? h1;
   String? description;
@@ -165,6 +168,15 @@ class HomeListing {
   List<String> photos = [];
 
   String get url => '$_base$path';
+
+  bool get hasCoords => lat != null && lng != null;
+
+  /// Google Maps linki: koordinat varsa dəqiq nöqtə, yoxsa ünvanla axtarış.
+  String get mapsUrl {
+    if (hasCoords) return 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
+    final q = [address, location, city.isEmpty ? 'Bakı' : city].where((e) => (e ?? '').trim().isNotEmpty).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(q)}';
+  }
   Deal get deal => !isLeased ? Deal.sale : (isPaidDaily ? Deal.daily : Deal.rent);
   String get cur => currency == 'AZN' ? '₼' : currency;
   String get priceText => '${fmtNum(price)} $cur${deal.suffix}';
@@ -253,6 +265,8 @@ class HomeListing {
         'vip': isVipped,
         'upd': updatedAt?.toIso8601String(),
         'thumb': thumb,
+        'lat': lat,
+        'lng': lng,
       };
 
   static HomeListing fromJson(Map<String, dynamic> j) => HomeListing(
@@ -277,7 +291,9 @@ class HomeListing {
         isVipped: j['vip'] == true,
         updatedAt: DateTime.tryParse('${j['upd']}'),
         thumb: j['thumb'] as String?,
-      );
+      )
+        ..lat = (j['lat'] as num?)?.toDouble()
+        ..lng = (j['lng'] as num?)?.toDouble();
 }
 
 class BinaPage {
@@ -389,6 +405,7 @@ query SearchItems($first: Int, $filter: ItemFilter, $sort: ItemConnectionSort!, 
         final price = it['price'] as Map?;
         final total = (price?['total'] as num?)?.round();
         if (total != null && total > 0) l.price = total;
+        await _loadCoords(l);
         return;
       } catch (e) {
         last = e;
@@ -396,6 +413,39 @@ query SearchItems($first: Int, $filter: ItemFilter, $sort: ItemConnectionSort!, 
       }
     }
     throw last ?? Exception('bina.az detal');
+  }
+
+  /// Elanın dəqiq koordinatları (sayt xəritəni ayrıca sorğu ilə yükləyir).
+  static Future<void> _loadCoords(HomeListing l) async {
+    if (l.hasCoords) return;
+    try {
+      final r = await http
+          .post(
+            Uri.parse('$_base/graphql'),
+            headers: {
+              'content-type': 'application/json',
+              'accept': 'application/json',
+              'user-agent': _ua,
+              'origin': _base,
+              'referer': '$_base${l.path}',
+            },
+            body: jsonEncode({
+              'query': r'query ItemCoords($id: ID!) { item(id: $id) { id latitude longitude } }',
+              'variables': {'id': l.id},
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (r.statusCode != 200) return;
+      final it = ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'] as Map?)?['item'] as Map?;
+      final lat = (it?['latitude'] as num?)?.toDouble();
+      final lng = (it?['longitude'] as num?)?.toDouble();
+      if (lat != null && lng != null && lat != 0 && lng != 0) {
+        l.lat = lat;
+        l.lng = lng;
+      }
+    } catch (_) {
+      // Koordinat olmasa ünvanla axtarış işləyir
+    }
   }
 
   // ───── Şəhərlər və rayon/metro (keşlənir) ─────
