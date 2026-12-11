@@ -11,6 +11,7 @@ import 'screens/avto_screen.dart';
 import 'screens/bid_screen.dart';
 import 'screens/bina_screen.dart';
 import 'screens/journal_screen.dart';
+import 'screens/product_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'ui.dart';
@@ -57,6 +58,7 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _pages = [
     SearchScreen(),
+    ProductScreen(),
     AvtoScreen(),
     BinaScreen(),
     BidScreen(),
@@ -66,6 +68,7 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _tabs = [
     (Icons.phone_iphone_rounded, 'Telefon'),
+    (Icons.search_rounded, 'Axtar'),
     (Icons.directions_car_outlined, 'Avto'),
     (Icons.apartment_rounded, 'Bina'),
     (Icons.gavel_rounded, 'Bid'),
