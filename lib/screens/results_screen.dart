@@ -97,10 +97,13 @@ class ResultsScreen extends StatelessWidget {
 
 /// Elan kartı: şəkil, model, qiymət + bazar fərqi, mənbə və vaxt, ən vacib siqnallar.
 class ListingCard extends StatelessWidget {
-  const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra});
+  const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra, this.generic = false});
   final Listing l;
   final String heroPrefix;
   final Widget? extra;
+
+  /// iPhone olmayan məhsul (Axtar tabı) — detalda iPhone bölmələri gizlənir
+  final bool generic;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +113,7 @@ class ListingCard extends StatelessWidget {
       for (final w in l.warnings) Pill(w, color: AppColors.orange),
     ];
     return Tilt3D(
-      onTap: () => Navigator.of(context).push(fadeScaleRoute(DetailScreen(listing: l, heroTag: '$heroPrefix${l.uid}'))),
+      onTap: () => Navigator.of(context).push(fadeScaleRoute(DetailScreen(listing: l, heroTag: '$heroPrefix${l.uid}', generic: generic))),
       child: Glass(
         padding: const EdgeInsets.all(AppSpace.md),
         borderColor: l.redFlags.isNotEmpty ? fade(AppColors.red, .35) : null,

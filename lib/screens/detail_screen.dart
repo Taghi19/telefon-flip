@@ -20,9 +20,12 @@ import 'results_screen.dart' show ago, GlassBackButton;
 /// Elan analizi: əvvəl qərar (qiymət, ümumi baxış, rəqəmlər, risklər),
 /// sonra AI məsləhəti, sonra təfərrüat.
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, required this.listing, required this.heroTag});
+  const DetailScreen({super.key, required this.listing, required this.heroTag, this.generic = false});
   final Listing listing;
   final String heroTag;
+
+  /// iPhone olmayan məhsul: AI, bazar kəşfiyyatı və iPhone yoxlamaları gizlənir
+  final bool generic;
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -39,8 +42,10 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void initState() {
     super.initState();
-    RecentPhones.instance.add(l);
-    MarketIntel.instance.load();
+    if (!widget.generic) {
+      RecentPhones.instance.add(l);
+      MarketIntel.instance.load();
+    }
     if (l.source == Source.tapaz &&
         (l.description == null || l.photos.isEmpty || l.warnings.contains(warnDetailFailed))) {
       _loadDetails();
@@ -149,7 +154,7 @@ class _DetailScreenState extends State<DetailScreen> {
         AppColors.muted,
         Icons.help_outline_rounded,
         'Bazar məlumatı yoxdur',
-        'Bu model üçün orta qiymət tapılmadı — AI ilə yoxla'
+        widget.generic ? 'Ortaq qiymət hesablanmadı — elan azdır' : 'Bu model üçün orta qiymət tapılmadı — AI ilə yoxla'
       );
     }
     final diff = (l.median! - l.price).round();
@@ -198,16 +203,20 @@ class _DetailScreenState extends State<DetailScreen> {
                 const SizedBox(height: AppSpace.md),
                 FadeSlideIn(delay: const Duration(milliseconds: 80), child: _stats()),
                 ..._risks(),
-                const SectionHeader('AI məsləhəti'),
-                FadeSlideIn(delay: const Duration(milliseconds: 120), child: _aiSection()),
-                const SectionHeader('Bazar'),
-                FadeSlideIn(delay: const Duration(milliseconds: 160), child: MarketIntelCard(listing: l)),
+                if (!widget.generic) ...[
+                  const SectionHeader('AI məsləhəti'),
+                  FadeSlideIn(delay: const Duration(milliseconds: 120), child: _aiSection()),
+                  const SectionHeader('Bazar'),
+                  FadeSlideIn(delay: const Duration(milliseconds: 160), child: MarketIntelCard(listing: l)),
+                ],
                 const SectionHeader('Təsvir'),
                 _description(),
-                const SectionHeader('Yoxlama'),
-                InspectorCard(listing: l),
-                const SizedBox(height: AppSpace.md),
-                const _Checklist(),
+                if (!widget.generic) ...[
+                  const SectionHeader('Yoxlama'),
+                  InspectorCard(listing: l),
+                  const SizedBox(height: AppSpace.md),
+                  const _Checklist(),
+                ],
               ],
             ),
           ),
@@ -371,13 +380,15 @@ class _DetailScreenState extends State<DetailScreen> {
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: StatTile(
-                label: 'Bazar ortası',
+                label: widget.generic ? 'Ortaq qiymət' : 'Bazar ortası',
                 value: l.median == null ? '—' : '~${l.median!.round()} ₼',
                 hint: 'elanlar üzrə',
               ),
             ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: third),
+            if (!widget.generic) ...[
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: third),
+            ],
           ]),
         );
       },
