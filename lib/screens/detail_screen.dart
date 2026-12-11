@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../ai.dart';
 import '../analysis.dart';
 import '../favorites.dart';
+import '../market_intel.dart';
 import '../models.dart';
 import '../recent.dart';
 import '../settings.dart';
@@ -16,6 +17,8 @@ import 'inspector_card.dart';
 import 'market_card.dart';
 import 'results_screen.dart' show ago, GlassBackButton;
 
+/// Elan analizi: əvvəl qərar (qiymət, ümumi baxış, rəqəmlər, risklər),
+/// sonra AI məsləhəti, sonra təfərrüat.
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, required this.listing, required this.heroTag});
   final Listing listing;
@@ -37,6 +40,7 @@ class _DetailScreenState extends State<DetailScreen> {
   void initState() {
     super.initState();
     RecentPhones.instance.add(l);
+    MarketIntel.instance.load();
     if (l.source == Source.tapaz &&
         (l.description == null || l.photos.isEmpty || l.warnings.contains(warnDetailFailed))) {
       _loadDetails();
@@ -81,6 +85,11 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
+  void _openUrl() {
+    HapticFeedback.selectionClick();
+    launchUrl(Uri.parse(l.url), mode: LaunchMode.externalApplication);
+  }
+
   void _openPhoto(int i) {
     Navigator.of(context).push(PageRouteBuilder(
       opaque: false,
@@ -106,257 +115,99 @@ class _DetailScreenState extends State<DetailScreen> {
     ));
   }
 
-  Widget _circleBtn(Widget child, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Glass(blur: true, radius: 16, padding: const EdgeInsets.all(10), child: child),
+  Widget _squareBtn(IconData icon, VoidCallback onTap, String label) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: fade(AppColors.bg1, .72),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: AppColors.border, width: .8),
+            ),
+            child: Icon(icon, size: 19, color: AppColors.text),
+          ),
+        ),
       );
+
+  // ───────────── Ümumi baxış (mövcud məlumatlardan, AI-sız) ─────────────
+
+  (Color, IconData, String, String) _quick() {
+    final d = l.discount;
+    final warn = l.warnings.where((w) => w != warnDetailFailed).toList();
+    if (l.warnings.contains(warnAdGone)) {
+      return (AppColors.red, Icons.block_rounded, 'Elan silinib', 'Elan artıq saytda yoxdur — çox güman satılıb');
+    }
+    if (l.redFlags.isNotEmpty) {
+      return (AppColors.red, Icons.gpp_bad_rounded, 'Riskli', l.redFlags.first);
+    }
+    if (d == null || l.median == null) {
+      return (
+        AppColors.muted,
+        Icons.help_outline_rounded,
+        'Bazar məlumatı yoxdur',
+        'Bu model üçün orta qiymət tapılmadı — AI ilə yoxla'
+      );
+    }
+    final diff = (l.median! - l.price).round();
+    if (d >= .15 && warn.isEmpty) {
+      return (AppColors.green, Icons.verified_rounded, 'Sərfəli', 'Bazardan ~$diff ₼ ucuz, təsvirdə risk tapılmadı');
+    }
+    if (d >= .05) {
+      return (
+        AppColors.orange,
+        Icons.rule_rounded,
+        'Yoxla',
+        warn.isNotEmpty
+            ? 'Bazardan ~$diff ₼ ucuz, amma: ${warn.first.toLowerCase()}'
+            : 'Bazardan ~$diff ₼ ucuz — fərq çox böyük deyil'
+      );
+    }
+    if (d > -.05) {
+      return (
+        AppColors.muted,
+        Icons.drag_handle_rounded,
+        'Bazar qiymətində',
+        'Qiymət bazar ortasına yaxındır — bazarlıq et'
+      );
+    }
+    return (AppColors.red, Icons.trending_up_rounded, 'Baha', 'Bazardan ~${-diff} ₼ bahadır');
+  }
 
   @override
   Widget build(BuildContext context) {
-    final d = l.discount;
     final top = MediaQuery.paddingOf(context).top;
-    final photos = l.photos;
     return Scaffold(
+      backgroundColor: AppColors.bg1,
+      bottomNavigationBar: _BottomBar(listing: l, onOpen: _openUrl),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // ── Şəkil qalereyası ──
-          SizedBox(
-            height: 380 + top,
-            child: Stack(children: [
-              Positioned.fill(
-                child: Hero(
-                  tag: widget.heroTag,
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
-                    child: photos.isEmpty
-                        ? Stack(fit: StackFit.expand, children: [
-                            netImage(l.thumb),
-                            if (_loading) const Center(child: CircularProgressIndicator()),
-                          ])
-                        : PageView.builder(
-                            itemCount: photos.length,
-                            onPageChanged: (i) => setState(() => _page = i),
-                            itemBuilder: (_, i) => GestureDetector(
-                              onTap: () => _openPhoto(i),
-                              child: Stack(fit: StackFit.expand, children: [
-                                if (i == 0) netImage(l.thumb),
-                                netImage(photos[i]),
-                              ]),
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-              // alt qaralma
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 120,
-                child: IgnorePointer(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [fade(Colors.black, 0), fade(Colors.black, .6)],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: top + 8,
-                left: 16,
-                right: 16,
-                child: Row(children: [
-                  const GlassBackButton(),
-                  const Spacer(),
-                  ListenableBuilder(
-                    listenable: Favorites.instance,
-                    builder: (context, _) => Glass(
-                      blur: true,
-                      radius: 16,
-                      padding: const EdgeInsets.all(4),
-                      child: HeartButton(
-                        saved: Favorites.instance.isSaved(l),
-                        onTap: () => Favorites.instance.toggle(l),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  CompareToggle<Listing>(list: phoneCompare, item: l, screen: () => const PhoneCompareScreen()),
-                  const SizedBox(width: 8),
-                  _circleBtn(
-                    const Icon(Icons.ios_share_rounded, size: 20, color: AppColors.text),
-                    () => showShareSheet(
-                      context,
-                      title: l.modelKey ?? l.title,
-                      subtitle: '${l.price} ₼ · ${l.source.label}${l.city.isNotEmpty ? ' · ${l.city}' : ''}',
-                      text: '${l.title}\n${l.price} ₼${l.city.isNotEmpty ? ' · ${l.city}' : ''}\n${l.url}',
-                      url: l.url,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _circleBtn(
-                    const Icon(Icons.open_in_new_rounded, size: 20, color: AppColors.text),
-                    () => launchUrl(Uri.parse(l.url), mode: LaunchMode.externalApplication),
-                  ),
-                ]),
-              ),
-              if (photos.length > 1)
-                Positioned(
-                  bottom: 16,
-                  left: 0,
-                  right: 0,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < photos.length; i++)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutBack,
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: i == _page ? 22 : 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            gradient: i == _page ? AppColors.accent : null,
-                            color: i == _page ? null : fade(Colors.white, .5),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ]),
-          ),
+          _gallery(top),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Qiymət kartı ──
-                FadeSlideIn(
-                  child: Glass(
-                    glow: (d ?? 0) > .1 ? AppColors.violet : null,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(l.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 10),
-                      Row(children: [
-                        TweenAnimationBuilder<double>(
-                          tween: Tween(begin: (l.median ?? l.price.toDouble()), end: l.price.toDouble()),
-                          duration: const Duration(milliseconds: 1100),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, v, _) => GradientText('${v.round()} ₼',
-                              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)),
-                        ),
-                        const SizedBox(width: 12),
-                        if (l.median != null)
-                          Text('~${l.median!.round()} ₼',
-                              style: const TextStyle(
-                                  color: AppColors.muted, decoration: TextDecoration.lineThrough, fontSize: 15)),
-                        const Spacer(),
-                        if (d != null) DiscountBadge(d, big: true),
-                      ]),
-                      if (l.median != null && (d ?? 0) > 0) ...[
-                        const SizedBox(height: 6),
-                        Text('Bazardan ~${(l.median! - l.price).round()} ₼ ucuz',
-                            style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w600)),
-                      ],
-                      const SizedBox(height: 12),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        Pill(l.source.label, color: AppColors.cyan, icon: Icons.public_rounded),
-                        if (l.city.isNotEmpty) Pill(l.city, color: AppColors.blue, icon: Icons.place_rounded),
-                        if (l.updatedAt != null)
-                          Pill(ago(l.updatedAt), color: AppColors.violet, icon: Icons.schedule_rounded),
-                        Pill(l.isShop ? 'mağaza' : 'şəxsi', color: AppColors.pink, icon: Icons.person_rounded),
-                        if (l.sim != null && l.sim!.isNotEmpty)
-                          Pill('SIM: ${l.sim}', color: AppColors.orange, icon: Icons.sim_card_rounded),
-                      ]),
-                    ]),
-                  ),
-                ),
-                if (l.redFlags.isNotEmpty || l.warnings.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  FadeSlideIn(
-                    delay: const Duration(milliseconds: 80),
-                    child: Glass(
-                      borderColor: fade(l.redFlags.isNotEmpty ? AppColors.red : AppColors.orange, .5),
-                      glow: l.redFlags.isNotEmpty ? AppColors.red : null,
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        for (final r in l.redFlags) _flagRow(Icons.dangerous_rounded, r, AppColors.red),
-                        for (final w in l.warnings) _flagRow(Icons.warning_amber_rounded, w, AppColors.orange),
-                        if (l.source == Source.tapaz && l.warnings.contains(warnDetailFailed) && !_loading)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: _loadDetails,
-                              icon: const Icon(Icons.refresh_rounded, size: 18),
-                              label: const Text('Yenidən yüklə'),
-                            ),
-                          ),
-                      ]),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                FadeSlideIn(
-                  delay: const Duration(milliseconds: 140),
-                  child: Glass(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Təsvir', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      const SizedBox(height: 8),
-                      SelectableText(
-                        (l.description ?? '').trim().isNotEmpty
-                            ? l.description!.trim()
-                            : _loading
-                                ? 'Yüklənir...'
-                                : '(təsvir yoxdur)',
-                        style: const TextStyle(height: 1.45, color: AppColors.text),
-                      ),
-                    ]),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                FadeSlideIn(
-                  delay: const Duration(milliseconds: 200),
-                  child: GradientButton(
-                    label: _aiBusy ? 'AI şəkillərə baxır...' : 'AI: alım, yoxsa yox?',
-                    icon: Icons.auto_awesome_rounded,
-                    loading: _aiBusy,
-                    onTap: _askAi,
-                  ),
-                ),
-                if (_aiError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Glass(
-                      borderColor: fade(AppColors.red, .5),
-                      child: Text(_aiError!, style: const TextStyle(color: AppColors.red)),
-                    ),
-                  ),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 500),
-                  transitionBuilder: (c, a) => FadeTransition(
-                    opacity: a,
-                    child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(a), child: c),
-                  ),
-                  child: _verdict == null ? const SizedBox.shrink() : _VerdictCard(v: _verdict!),
-                ),
-                const SizedBox(height: 14),
-                FadeSlideIn(
-                  delay: const Duration(milliseconds: 215),
-                  child: MarketIntelCard(listing: l),
-                ),
-                const SizedBox(height: 14),
-                FadeSlideIn(
-                  delay: const Duration(milliseconds: 230),
-                  child: InspectorCard(listing: l),
-                ),
-                const SizedBox(height: 14),
-                const FadeSlideIn(delay: Duration(milliseconds: 260), child: _Checklist()),
+                FadeSlideIn(child: _header()),
+                const SizedBox(height: AppSpace.md),
+                FadeSlideIn(delay: const Duration(milliseconds: 40), child: _quickCard()),
+                const SizedBox(height: AppSpace.md),
+                FadeSlideIn(delay: const Duration(milliseconds: 80), child: _stats()),
+                ..._risks(),
+                const SectionHeader('AI məsləhəti'),
+                FadeSlideIn(delay: const Duration(milliseconds: 120), child: _aiSection()),
+                const SectionHeader('Bazar'),
+                FadeSlideIn(delay: const Duration(milliseconds: 160), child: MarketIntelCard(listing: l)),
+                const SectionHeader('Təsvir'),
+                _description(),
+                const SectionHeader('Yoxlama'),
+                InspectorCard(listing: l),
+                const SizedBox(height: AppSpace.md),
+                const _Checklist(),
               ],
             ),
           ),
@@ -365,19 +216,445 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
+  // ───────────── Qalereya ─────────────
+
+  Widget _gallery(double top) {
+    final photos = l.photos;
+    return SizedBox(
+      height: 340 + top,
+      child: Stack(children: [
+        Positioned.fill(
+          child: Hero(
+            tag: widget.heroTag,
+            child: ColoredBox(
+              color: AppColors.bg2,
+              child: photos.isEmpty
+                  ? Stack(fit: StackFit.expand, children: [
+                      netImage(l.thumb),
+                      if (_loading) const Center(child: CircularProgressIndicator()),
+                    ])
+                  : PageView.builder(
+                      itemCount: photos.length,
+                      onPageChanged: (i) => setState(() => _page = i),
+                      itemBuilder: (_, i) => GestureDetector(
+                        onTap: () => _openPhoto(i),
+                        child: Stack(fit: StackFit.expand, children: [
+                          if (i == 0) netImage(l.thumb),
+                          netImage(photos[i]),
+                        ]),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: top + 8,
+          left: AppSpace.lg,
+          right: AppSpace.lg,
+          child: Row(children: [
+            const GlassBackButton(),
+            const Spacer(),
+            CompareToggle<Listing>(list: phoneCompare, item: l, screen: () => const PhoneCompareScreen()),
+            const SizedBox(width: AppSpace.sm),
+            _squareBtn(
+              Icons.ios_share_rounded,
+              () => showShareSheet(
+                context,
+                title: l.modelKey ?? l.title,
+                subtitle: '${l.price} ₼ · ${l.source.label}${l.city.isNotEmpty ? ' · ${l.city}' : ''}',
+                text: '${l.title}\n${l.price} ₼${l.city.isNotEmpty ? ' · ${l.city}' : ''}\n${l.url}',
+                url: l.url,
+              ),
+              'Paylaş',
+            ),
+          ]),
+        ),
+        if (photos.length > 1)
+          Positioned(
+            right: AppSpace.md,
+            bottom: AppSpace.md,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: fade(AppColors.bg1, .75),
+                borderRadius: BorderRadius.circular(AppRadius.xs),
+              ),
+              child: Text('${_page + 1}/${photos.length}',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text, fontFeatures: AppText.tab)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  // ───────────── Başlıq və qiymət ─────────────
+
+  Widget _header() {
+    final d = l.discount;
+    final name = l.modelKey ?? l.title;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(name, style: AppText.title),
+      if (l.modelKey != null && l.title.trim() != l.modelKey) ...[
+        const SizedBox(height: 2),
+        Text(l.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.footnote),
+      ],
+      const SizedBox(height: AppSpace.md),
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Text('${l.price} ₼', style: AppText.priceL),
+        const SizedBox(width: AppSpace.md),
+        if (d != null) DiscountBadge(d, big: true),
+      ]),
+      if (l.median != null) ...[
+        const SizedBox(height: 2),
+        Text('bazar ortası ~${l.median!.round()} ₼', style: AppText.footnote.copyWith(fontFeatures: AppText.tab)),
+      ],
+      const SizedBox(height: AppSpace.md),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        Pill(l.source.label, color: AppColors.muted, icon: Icons.public_rounded),
+        if (l.city.isNotEmpty) Pill(l.city, color: AppColors.muted, icon: Icons.place_outlined),
+        if (l.updatedAt != null) Pill(ago(l.updatedAt), color: AppColors.muted, icon: Icons.schedule_rounded),
+        Pill(l.isShop ? 'mağaza' : 'şəxsi', color: AppColors.muted, icon: Icons.person_outline_rounded),
+        if (l.sim != null && l.sim!.isNotEmpty)
+          Pill('SIM: ${l.sim}', color: AppColors.muted, icon: Icons.sim_card_outlined),
+      ]),
+    ]);
+  }
+
+  Widget _quickCard() {
+    final (c, icon, label, reason) = _quick();
+    return Glass(
+      borderColor: fade(c, .45),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: fade(c, .14), borderRadius: BorderRadius.circular(AppRadius.sm)),
+          child: Icon(icon, color: c, size: 24),
+        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: AppText.headline.copyWith(color: c == AppColors.muted ? AppColors.text : c)),
+            const SizedBox(height: 2),
+            Text(reason, style: AppText.footnote),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _stats() {
+    final diff = l.median == null ? null : (l.median! - l.price).round();
+    return ListenableBuilder(
+      listenable: MarketIntel.instance,
+      builder: (context, _) {
+        final m = MarketIntel.instance.model(l.modelKey);
+        final StatTile third;
+        if (m?.sold != null) {
+          third = StatTile(label: 'Real satış', value: '~${m!.sold} ₼', hint: '${m.soldN} satış, 45 gün');
+        } else if (m != null && m.active > 0) {
+          third = StatTile(label: 'Aktiv elan', value: '${m.active}', hint: 'bu modeldə');
+        } else {
+          third = const StatTile(label: 'Real satış', value: '—', hint: 'məlumat yoxdur');
+        }
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: StatTile(
+                label: 'Fərq',
+                value: diff == null ? '—' : '${diff >= 0 ? '+' : '−'}${diff.abs()} ₼',
+                color: diff == null ? null : (diff >= 0 ? AppColors.green : AppColors.red),
+                hint: diff == null ? 'bazar yoxdur' : (diff >= 0 ? 'bazardan ucuz' : 'bazardan baha'),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: StatTile(
+                label: 'Bazar ortası',
+                value: l.median == null ? '—' : '~${l.median!.round()} ₼',
+                hint: 'elanlar üzrə',
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: third),
+          ]),
+        );
+      },
+    );
+  }
+
+  // ───────────── Risklər ─────────────
+
+  List<Widget> _risks() {
+    final failed = l.source == Source.tapaz && l.warnings.contains(warnDetailFailed);
+    final warns = l.warnings.where((w) => w != warnDetailFailed).toList();
+    final has = l.redFlags.isNotEmpty || warns.isNotEmpty || failed;
+    final loaded = (l.description ?? '').trim().isNotEmpty;
+    if (!has && !loaded) return const [];
+    return [
+      SectionHeader(
+        'Risklər',
+        trailing: has
+            ? Text('${l.redFlags.length + warns.length}',
+                style: AppText.caption.copyWith(fontFeatures: AppText.tab))
+            : null,
+      ),
+      Glass(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (!has)
+            _flagRow(Icons.check_circle_outline_rounded, 'Təsvirdə risk tapılmadı', AppColors.green),
+          for (final r in l.redFlags) _flagRow(Icons.dangerous_outlined, r, AppColors.red),
+          for (final w in warns) _flagRow(Icons.warning_amber_rounded, w, AppColors.orange),
+          if (failed)
+            Row(children: [
+              Expanded(child: _flagRow(Icons.cloud_off_rounded, warnDetailFailed, AppColors.muted)),
+              if (!_loading) TextButton(onPressed: _loadDetails, child: const Text('Yenidən yüklə')),
+            ]),
+        ]),
+      ),
+    ];
+  }
+
   Widget _flagRow(IconData icon, String text, Color c) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          Icon(icon, color: c, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(color: c, fontWeight: FontWeight.w600))),
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: c, size: 18),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(text,
+                style: AppText.callout.copyWith(
+                  color: c == AppColors.muted ? AppColors.muted : AppColors.text,
+                  fontWeight: c == AppColors.red ? FontWeight.w600 : FontWeight.w400,
+                )),
+          ),
+        ]),
+      );
+
+  // ───────────── AI ─────────────
+
+  Widget _aiSection() {
+    final Widget child;
+    if (_verdict != null) {
+      child = _VerdictCard(v: _verdict!, onRetry: _aiBusy ? null : _askAi);
+    } else if (_aiBusy) {
+      child = const _AiLoading();
+    } else {
+      child = _AiPrompt(error: _aiError, onTap: _askAi);
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      child: KeyedSubtree(key: ValueKey('${_verdict != null}-$_aiBusy-$_aiError'), child: child),
+    );
+  }
+
+  // ───────────── Təsvir ─────────────
+
+  Widget _description() {
+    final t = (l.description ?? '').trim();
+    return Glass(
+      child: SelectableText(
+        t.isNotEmpty
+            ? t
+            : _loading
+                ? 'Yüklənir...'
+                : '(təsvir yoxdur)',
+        style: AppText.body.copyWith(color: t.isNotEmpty ? AppColors.text : AppColors.muted),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Alt panel ─────────────────────────
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.listing, required this.onOpen});
+  final Listing listing;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.bg2,
+          border: Border(top: BorderSide(color: AppColors.border, width: .5)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, 10, AppSpace.lg, 10),
+            child: Row(children: [
+              ListenableBuilder(
+                listenable: Favorites.instance,
+                builder: (context, _) {
+                  final saved = Favorites.instance.isSaved(listing);
+                  return Semantics(
+                    button: true,
+                    label: saved ? 'Saxlanılıb' : 'Saxla',
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Favorites.instance.toggle(listing);
+                      },
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(color: saved ? fade(AppColors.green, .5) : AppColors.border),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              size: 20, color: saved ? AppColors.green : AppColors.text),
+                          const SizedBox(width: 6),
+                          Text(saved ? 'Saxlanılıb' : 'Saxla',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  color: saved ? AppColors.green : AppColors.text)),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: GradientButton(
+                  label: '${listing.source.label}-da aç',
+                  icon: Icons.open_in_new_rounded,
+                  onTap: onOpen,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+// ───────────────────────── AI blokları ─────────────────────────
+
+class _AiHeader extends StatelessWidget {
+  const _AiHeader({this.trailing});
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(color: fade(AppColors.green, .14), borderRadius: BorderRadius.circular(8)),
+          child: const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.green),
+        ),
+        const SizedBox(width: AppSpace.sm + 2),
+        const Expanded(child: Text('AI məsləhəti', style: AppText.headline)),
+        if (trailing != null) trailing!,
+      ]);
+}
+
+/// AI hələ işə salınmayıb.
+class _AiPrompt extends StatelessWidget {
+  const _AiPrompt({required this.onTap, this.error});
+  final VoidCallback onTap;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        color: AppColors.bg2,
+        borderColor: fade(AppColors.green, .3),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const _AiHeader(),
+          const SizedBox(height: AppSpace.sm),
+          const Text(
+            'Şəkillərə, təsvirə və bazar qiymətinə baxıb deyir: alım, yoxsa yox. '
+            'Maksimum alış qiyməti və satıcıya hazır mesaj da verir.',
+            style: AppText.footnote,
+          ),
+          if (error != null) ...[
+            const SizedBox(height: AppSpace.md),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.error_outline_rounded, size: 16, color: AppColors.red),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: Text(error!, style: AppText.footnote.copyWith(color: AppColors.red))),
+            ]),
+          ],
+          const SizedBox(height: AppSpace.md),
+          GradientButton(
+            label: error == null ? 'Analiz et' : 'Yenidən cəhd et',
+            icon: Icons.auto_awesome_rounded,
+            height: 46,
+            onTap: onTap,
+          ),
+        ]),
+      );
+}
+
+/// AI cavab verənə qədər skeleton.
+class _AiLoading extends StatefulWidget {
+  const _AiLoading();
+
+  @override
+  State<_AiLoading> createState() => _AiLoadingState();
+}
+
+class _AiLoadingState extends State<_AiLoading> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _bar(double w, [double h = 12]) => FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: w,
+        child: Container(
+          height: h,
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(color: AppColors.cardHi, borderRadius: BorderRadius.circular(AppRadius.xs)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        color: AppColors.bg2,
+        borderColor: fade(AppColors.green, .3),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const _AiHeader(
+            trailing: SizedBox(
+                width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.green)),
+          ),
+          const SizedBox(height: AppSpace.md),
+          FadeTransition(
+            opacity: Tween(begin: .45, end: 1.0).animate(_c),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _bar(.35, 30),
+              _bar(.95),
+              _bar(.85),
+              _bar(.6),
+            ]),
+          ),
+          const Text('Şəkillərə və təsvirə baxır...', style: AppText.caption),
         ]),
       );
 }
 
 class _VerdictCard extends StatelessWidget {
-  const _VerdictCard({required this.v});
+  const _VerdictCard({required this.v, this.onRetry});
   final AiVerdict v;
+  final VoidCallback? onRetry;
+
+  Widget _bullet(Widget lead, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 3), child: lead),
+          const SizedBox(width: AppSpace.sm + 2),
+          Expanded(child: Text(text, style: AppText.callout.copyWith(height: 1.4))),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -386,105 +663,89 @@ class _VerdictCard extends StatelessWidget {
       'ALMA' => (AppColors.red, Icons.cancel_rounded, 'ALMA'),
       _ => (AppColors.orange, Icons.help_rounded, 'YOXLA'),
     };
-    const h = TextStyle(fontWeight: FontWeight.w700, fontSize: 15);
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Glass(
-        glow: color,
-        borderColor: fade(color, .55),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeOut,
-                builder: (context, s, child) => Opacity(opacity: s, child: child),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: fade(color, .16),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
+    return Glass(
+      color: AppColors.bg2,
+      borderColor: fade(color, .5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _AiHeader(
+            trailing: onRetry == null
+                ? null
+                : GestureDetector(
+                    onTap: onRetry,
+                    child: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.muted),
                   ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(icon, color: color, size: 20),
-                    const SizedBox(width: 6),
-                    Text(label,
-                        style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 17)),
-                  ]),
-                ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Row(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: fade(color, .16),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (v.maxPrice != null)
-                    Text('Maks alış: ${v.maxPrice} ₼', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (v.resalePrice != null)
-                    Text('Satış: ~${v.resalePrice} ₼', style: const TextStyle(color: AppColors.muted)),
-                ]),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 6),
+                Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 17)),
+              ]),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (v.maxPrice != null)
+                  Text('Maks alış: ${v.maxPrice} ₼',
+                      style: AppText.callout.copyWith(fontWeight: FontWeight.w700, fontFeatures: AppText.tab)),
+                if (v.resalePrice != null)
+                  Text('Satış: ~${v.resalePrice} ₼', style: AppText.footnote.copyWith(fontFeatures: AppText.tab)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: AppSpace.md),
+          Text(v.summary, style: AppText.body),
+          if (v.reasons.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            for (final r in v.reasons) _bullet(Icon(Icons.circle, size: 6, color: color), r),
+          ],
+          if (v.questions.isNotEmpty) ...[
+            const Divider(height: 28),
+            const Text('SATICIDAN SORUŞ', style: AppText.overline),
+            const SizedBox(height: AppSpace.sm),
+            for (final q in v.questions)
+              _bullet(const Icon(Icons.help_outline_rounded, size: 15, color: AppColors.muted), q),
+          ],
+          if (v.sellerMessage != null && v.sellerMessage!.trim().isNotEmpty) ...[
+            const Divider(height: 28),
+            Row(children: [
+              const Expanded(child: Text('SATICIYA MESAJ', style: AppText.overline)),
+              GestureDetector(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: v.sellerMessage!));
+                  HapticFeedback.lightImpact();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı')));
+                },
+                child: const Pill('Kopyala', color: AppColors.green, icon: Icons.copy_rounded),
               ),
             ]),
-            const SizedBox(height: 12),
-            Text(v.summary, style: const TextStyle(height: 1.4)),
-            if (v.reasons.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              for (final r in v.reasons)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(Icons.circle, size: 7, color: color),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(r)),
-                  ]),
-                ),
-            ],
-            if (v.questions.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Text('Satıcıdan soruş / istə', style: h),
-              const SizedBox(height: 6),
-              for (final q in v.questions)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.help_outline_rounded, size: 16, color: AppColors.cyan),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(q)),
-                  ]),
-                ),
-            ],
-            if (v.sellerMessage != null && v.sellerMessage!.trim().isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Text('Satıcıya mesaj', style: h),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: fade(Colors.white, .06),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: SelectableText(v.sellerMessage!),
+            const SizedBox(height: AppSpace.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: GestureDetector(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: v.sellerMessage!));
-                    HapticFeedback.lightImpact();
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı')));
-                  },
-                  child: const Pill('Kopyala', color: AppColors.cyan, icon: Icons.copy_rounded),
-                ),
-              ),
-            ],
+              child: SelectableText(v.sellerMessage!, style: AppText.callout.copyWith(height: 1.4)),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 }
+
+// ───────────────────────── Yoxlama siyahısı ─────────────────────────
 
 class _Checklist extends StatefulWidget {
   const _Checklist();
@@ -511,29 +772,27 @@ class _ChecklistState extends State<_Checklist> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Expanded(
-              child: Text('Almadan əvvəl yoxla', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            ),
-            Text('${_done.length}/${_items.length}', style: const TextStyle(color: AppColors.muted)),
+            const Expanded(child: Text('Almadan əvvəl yoxla', style: AppText.headline)),
+            Text('${_done.length}/${_items.length}', style: AppText.footnote.copyWith(fontFeatures: AppText.tab)),
           ]),
           const SizedBox(height: 10),
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(4),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: progress),
-              duration: const Duration(milliseconds: 400),
+              duration: const Duration(milliseconds: 250),
               curve: Curves.easeOutCubic,
               builder: (context, v, _) => Stack(children: [
-                Container(height: 6, color: fade(Colors.white, .08)),
+                Container(height: 4, color: AppColors.cardHi),
                 FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: v,
-                  child: Container(height: 6, decoration: const BoxDecoration(gradient: AppColors.accent)),
+                  child: Container(height: 4, color: AppColors.green),
                 ),
               ]),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           for (var i = 0; i < _items.length; i++)
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -542,31 +801,29 @@ class _ChecklistState extends State<_Checklist> {
                 setState(() => _done.contains(i) ? _done.remove(i) : _done.add(i));
               },
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(children: [
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutBack,
-                    width: 24,
-                    height: 24,
+                    duration: const Duration(milliseconds: 180),
+                    width: 22,
+                    height: 22,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: _done.contains(i) ? AppColors.accent : null,
-                      border: Border.all(color: _done.contains(i) ? Colors.transparent : AppColors.muted),
+                      color: _done.contains(i) ? AppColors.green : null,
+                      border: Border.all(color: _done.contains(i) ? AppColors.green : AppColors.faint, width: 1.5),
                     ),
                     child: _done.contains(i)
-                        ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                        ? const Icon(Icons.check_rounded, size: 15, color: AppColors.onGreen)
                         : null,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 250),
-                      style: TextStyle(
+                    child: Text(
+                      _items[i],
+                      style: AppText.callout.copyWith(
                         color: _done.contains(i) ? AppColors.muted : AppColors.text,
                         decoration: _done.contains(i) ? TextDecoration.lineThrough : null,
                       ),
-                      child: Text(_items[i]),
                     ),
                   ),
                 ]),
