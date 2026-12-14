@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'app_lock.dart';
 import 'avto/car_store.dart';
 import 'bina/bina.dart';
+import 'deep_link.dart';
 import 'favorites.dart';
 import 'market_intel.dart';
 import 'recent.dart';
@@ -26,6 +27,7 @@ void main() {
   CarStore.instance.load();
   HomeStore.instance.load();
   MarketIntel.instance.load();
+  DeepLinks.init();
   runApp(const TelefonFlipApp());
 }
 
@@ -40,8 +42,10 @@ class TelefonFlipApp extends StatelessWidget {
       theme: buildTheme(),
       darkTheme: buildTheme(),
       themeMode: ThemeMode.dark,
-      builder: (context, child) => AuroraBackground(child: child ?? const SizedBox()),
-      home: const LockGate(child: HomeShell()),
+      navigatorKey: appNavigatorKey,
+      // Kilid Navigator-un üstündədir: açıq olan bütün səhifələri (linkdən açılanlar da) örtür
+      builder: (context, child) => AuroraBackground(child: LockGate(child: child ?? const SizedBox())),
+      home: const HomeShell(),
     );
   }
 }

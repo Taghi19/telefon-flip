@@ -123,7 +123,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
         Positioned.fill(
           child: Listener(
            behavior: HitTestBehavior.opaque,
-           child: ColoredBox(
+           child: Material(
             color: AppColors.bg1,
             child: locked == null
                 ? const SizedBox.shrink()
