@@ -253,11 +253,11 @@ class _BotStatusCard extends StatelessWidget {
           } else if (age <= const Duration(hours: 2)) {
             c = AppColors.orange;
             state = 'Gecikir';
-            hint = 'Kompüter yuxuya gedib ola bilər';
+            hint = 'Server gec cavab verir — bir az gözlə';
           } else {
             c = AppColors.red;
             state = 'Dayanıb';
-            hint = 'Kompüterdə botu yenidən işə sal: python market_bot.py --loop 120';
+            hint = 'Serverdə yoxla: systemctl status market-bot';
           }
           return Glass(
             borderColor: age != null && age > const Duration(hours: 2) ? fade(AppColors.red, .35) : null,

@@ -11,8 +11,10 @@ import '../settings.dart';
 import '../share.dart';
 import '../ui.dart';
 import 'compare_screen.dart';
-import 'results_screen.dart' show GlassBackButton;
+import 'detail_parts.dart';
 
+/// Maşın elanı: əvvəl qərar (qiymət, ümumi baxış, rəqəmlər, risklər),
+/// sonra VIN və AI, sonra xüsusiyyətlər və təsvir.
 class AvtoDetailScreen extends StatefulWidget {
   const AvtoDetailScreen({super.key, required this.listing});
   final CarListing listing;
@@ -25,8 +27,6 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
   CarListing get l => widget.listing;
   bool _loading = false;
   String? _loadError;
-  int _page = 0;
-  bool _showCheck = false;
 
   VinInfo? _vin;
   bool _vinBusy = false;
@@ -65,6 +65,11 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
       _loadError = '$e'.replaceFirst('Exception: ', '');
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  void _retryDetails() {
+    setState(() => _loadError = null);
+    _loadDetails();
   }
 
   Future<void> _decodeVin() async {
@@ -117,254 +122,101 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
 
   void _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
-  void _openPhoto(int i) {
-    Navigator.of(context).push(PageRouteBuilder(
-      opaque: false,
-      barrierColor: Colors.black,
-      pageBuilder: (_, __, ___) => Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(children: [
-          PageView(
-            controller: PageController(initialPage: i),
-            children: [
-              for (final u in l.photos) InteractiveViewer(maxScale: 5, child: Center(child: Image.network(u))),
-            ],
-          ),
-          Positioned(top: MediaQuery.paddingOf(context).top + 8, left: 16, child: const GlassBackButton()),
-        ]),
-      ),
-      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
-    ));
+  // ───────────── Ümumi baxış (mövcud məlumatlardan, AI-sız) ─────────────
+
+  (Color, IconData, String, String) _quick() {
+    final risks = [...l.redFlags, ..._vinMismatch];
+    if (risks.isNotEmpty) return (AppColors.red, Icons.gpp_bad_rounded, 'Riskli', risks.first);
+    final d = l.discount;
+    final m = l.median;
+    if (d == null || m == null) {
+      return (
+        AppColors.muted,
+        Icons.help_outline_rounded,
+        'Bazar məlumatı azdır',
+        'Oxşar elan azdır (${l.sampleSize}) — qiyməti özün müqayisə et'
+      );
+    }
+    final diff = (m - l.price).round();
+    if (d >= .15 && l.warnings.isEmpty) {
+      return (AppColors.green, Icons.verified_rounded, 'Sərfəli', 'Bazardan ~${fmtNum(diff)} ₼ ucuz, elanda risk tapılmadı');
+    }
+    if (d >= .05) {
+      return (
+        AppColors.orange,
+        Icons.rule_rounded,
+        'Yoxla',
+        l.warnings.isNotEmpty
+            ? 'Bazardan ~${fmtNum(diff)} ₼ ucuz, amma: ${l.warnings.first.toLowerCase()}'
+            : 'Bazardan ~${fmtNum(diff)} ₼ ucuz — fərq çox böyük deyil'
+      );
+    }
+    if (d > -.05) {
+      return (
+        AppColors.muted,
+        Icons.drag_handle_rounded,
+        'Bazar qiymətində',
+        'Qiymət bazar ortasına yaxındır — bazarlıq et'
+      );
+    }
+    return (AppColors.red, Icons.trending_up_rounded, 'Baha', 'Bazardan ~${fmtNum(-diff)} ₼ bahadır');
   }
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
     final photos = l.photos.isEmpty ? [if (l.thumb != null) l.thumb!] : l.photos;
-    const h = TextStyle(fontWeight: FontWeight.w700, fontSize: 15);
-    final d = l.discount;
-
+    final (qc, qi, ql, qr) = _quick();
+    final desc = (l.description ?? '').trim();
     return Scaffold(
+      backgroundColor: AppColors.bg1,
+      bottomNavigationBar: DetailBottomBar(
+        listenable: CarStore.instance,
+        isSaved: () => CarStore.instance.isFavorite(l.id),
+        onToggleSave: () => CarStore.instance.toggleFavorite(l),
+        openLabel: 'turbo.az-da aç',
+        onOpen: () => _open(l.url),
+      ),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // ── Şəkillər ──
-          SizedBox(
-            height: 300 + top,
-            child: Stack(children: [
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
-                  child: photos.isEmpty
-                      ? Container(color: Colors.black26)
-                      : PageView.builder(
-                          itemCount: photos.length,
-                          onPageChanged: (i) => setState(() => _page = i),
-                          itemBuilder: (_, i) => GestureDetector(
-                            onTap: l.photos.isEmpty ? null : () => _openPhoto(i),
-                            child: netImage(photos[i]),
-                          ),
-                        ),
-                ),
-              ),
-              Positioned(
-                top: top + 8,
-                left: 16,
-                right: 16,
-                child: Row(children: [
-                  const GlassBackButton(),
-                  const Spacer(),
-                  Glass(
-                    blur: true,
-                    radius: 16,
-                    padding: const EdgeInsets.all(8),
-                    child: CarFavButton(l: l, size: 22),
-                  ),
-                  const SizedBox(width: 8),
-                  CompareToggle<CarListing>(list: carCompare, item: l, screen: () => const CarCompareScreen()),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => showCarShare(context, l),
-                    child: const Glass(
-                      blur: true,
-                      radius: 16,
-                      padding: EdgeInsets.all(10),
-                      child: Icon(Icons.ios_share_rounded, size: 20, color: AppColors.text),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => _open(l.url),
-                    child: const Glass(
-                      blur: true,
-                      radius: 16,
-                      padding: EdgeInsets.all(10),
-                      child: Icon(Icons.open_in_new_rounded, size: 20, color: AppColors.text),
-                    ),
-                  ),
-                ]),
-              ),
-              if (photos.length > 1)
-                Positioned(
-                  bottom: 14,
-                  right: 18,
-                  child: Pill('${_page + 1}/${photos.length}', color: AppColors.text),
-                ),
-              if (_loading) const Center(child: CircularProgressIndicator()),
-            ]),
+          DetailGallery(
+            photos: photos,
+            loading: _loading,
+            onOpen: l.photos.isEmpty ? null : (i) => openPhotoViewer(context, l.photos, i),
+            actions: [
+              CompareToggle<CarListing>(list: carCompare, item: l, screen: () => const CarCompareScreen()),
+              SquareIconButton(icon: Icons.ios_share_rounded, label: 'Paylaş', onTap: () => showCarShare(context, l)),
+            ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xl),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // ── Qiymət ──
-              Glass(
-                glow: (d ?? 0) > .1 ? AppColors.green : null,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  Text(l.subtitle, style: const TextStyle(color: AppColors.muted)),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    GradientText('${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼',
-                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900)),
-                    const Spacer(),
-                    if (d != null) DiscountBadge(d, big: true),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(
-                    l.median == null
-                        ? 'Bazar ortası: kifayət qədər oxşar elan yoxdur (${l.sampleSize})'
-                        : 'Bazar ortası: ~${fmtNum(l.median!.round())} ₼ (${l.sampleSize} oxşar elan, ±1 il)',
-                    style: const TextStyle(color: AppColors.muted),
-                  ),
-                  if (l.priceDrop != null) ...[
-                    const SizedBox(height: 6),
-                    Text('Qiymət ${fmtNum(l.previousPrice!)} ₼-dan endirilib (−${fmtNum(l.priceDrop!)} ₼)',
-                        style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w700)),
-                  ],
-                  _PriceHistory(id: l.id),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 6, runSpacing: 6, children: [
-                    if (l.city.isNotEmpty) Pill(l.city, color: AppColors.blue, icon: Icons.place_rounded),
-                    if (l.dateText.isNotEmpty) Pill(l.dateText, color: AppColors.violet, icon: Icons.schedule_rounded),
-                    Pill(l.isSalon ? 'salon' : 'şəxsi', color: AppColors.pink, icon: Icons.person_rounded),
-                    if (l.views != null) Pill('${l.views} baxış', color: AppColors.cyan, icon: Icons.visibility_rounded),
-                    for (final x in l.labels) Pill(x, color: AppColors.orange),
-                  ]),
-                ]),
+              FadeSlideIn(child: _header()),
+              const SizedBox(height: AppSpace.md),
+              FadeSlideIn(
+                delay: const Duration(milliseconds: 40),
+                child: QuickVerdictCard(color: qc, icon: qi, label: ql, reason: qr),
               ),
-
+              const SizedBox(height: AppSpace.md),
+              FadeSlideIn(delay: const Duration(milliseconds: 80), child: _stats()),
               if (_loadError != null) ...[
-                const SizedBox(height: 14),
-                Glass(
-                  borderColor: fade(AppColors.orange, .5),
-                  child: Text('Detallar yüklənmədi: $_loadError', style: const TextStyle(color: AppColors.orange)),
-                ),
+                const SizedBox(height: AppSpace.md),
+                ErrorState(message: 'Detallar yüklənmədi: $_loadError', onRetry: _retryDetails),
               ],
-
-              // ── Xüsusiyyətlər ──
+              ..._risks(),
+              const SectionHeader('VIN yoxlaması'),
+              _vinCard(),
+              const SectionHeader('AI məsləhəti'),
+              _aiSection(),
               if (l.props.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Glass(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Xüsusiyyətlər', style: h),
-                    const SizedBox(height: 8),
-                    for (final e in l.props.entries)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          SizedBox(
-                            width: 130,
-                            child: Text(e.key, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-                          ),
-                          Expanded(child: Text(e.value, style: const TextStyle(fontSize: 13))),
-                        ]),
-                      ),
-                  ]),
-                ),
+                const SectionHeader('Xüsusiyyətlər'),
+                InfoCard(rows: [for (final e in l.props.entries) InfoRow(e.key, e.value)]),
               ],
-
-              // ── Təsvir ──
-              if ((l.description ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Glass(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Təsvir', style: h),
-                    const SizedBox(height: 8),
-                    SelectableText(l.description!.trim(), style: const TextStyle(height: 1.45)),
-                  ]),
-                ),
-              ],
-
-              // ── Ətraflı yoxlama (gizli) ──
-              const SizedBox(height: 14),
-              GestureDetector(
-                onTap: () => setState(() => _showCheck = !_showCheck),
-                child: Glass(
-                  borderColor: l.redFlags.isNotEmpty || _vinMismatch.isNotEmpty ? fade(AppColors.red, .5) : null,
-                  child: Row(children: [
-                    const Icon(Icons.fact_check_rounded, color: AppColors.cyan, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('Ətraflı yoxlama', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                        Text(
-                          [
-                            if (l.redFlags.length + _vinMismatch.length > 0)
-                              '${l.redFlags.length + _vinMismatch.length} risk',
-                            if (l.warnings.isNotEmpty) '${l.warnings.length} xəbərdarlıq',
-                            'VIN',
-                            'AI',
-                          ].join(' · '),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: l.redFlags.isNotEmpty || _vinMismatch.isNotEmpty ? AppColors.red : AppColors.muted,
-                          ),
-                        ),
-                      ]),
-                    ),
-                    AnimatedRotation(
-                      turns: _showCheck ? .5 : 0,
-                      duration: const Duration(milliseconds: 250),
-                      child: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.muted),
-                    ),
-                  ]),
-                ),
+              const SectionHeader('Təsvir'),
+              TextCard(
+                desc.isNotEmpty ? desc : (_loading ? 'Yüklənir...' : '(təsvir yoxdur)'),
+                muted: desc.isEmpty,
               ),
-              if (_showCheck) ...[
-              // ── Risklər ──
-              if (l.redFlags.isNotEmpty || l.warnings.isNotEmpty || _vinMismatch.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Glass(
-                  borderColor: fade(l.redFlags.isNotEmpty || _vinMismatch.isNotEmpty ? AppColors.red : AppColors.orange, .5),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (final r in [...l.redFlags, ..._vinMismatch]) _flag(Icons.dangerous_rounded, r, AppColors.red),
-                    for (final w in l.warnings) _flag(Icons.warning_amber_rounded, w, AppColors.orange),
-                  ]),
-                ),
-              ],
-
-              // ── VIN ──
-              const SizedBox(height: 14),
-              _vinCard(h),
-
-              // ── AI ──
-              const SizedBox(height: 20),
-              GradientButton(
-                label: _aiBusy ? 'AI şəkillərə baxır...' : (_verdict == null ? 'AI: al, yoxsa yox?' : 'AI: yenidən yoxla'),
-                icon: Icons.auto_awesome_rounded,
-                loading: _aiBusy,
-                onTap: _aiBusy || _loading ? null : _askAi,
-              ),
-              if (_aiError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Glass(
-                    borderColor: fade(AppColors.red, .5),
-                    child: Text(_aiError!, style: const TextStyle(color: AppColors.red)),
-                  ),
-                ),
-              if (_verdict != null) ..._verdictView(_verdict!, h),
-              ],
             ]),
           ),
         ],
@@ -372,67 +224,169 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
     );
   }
 
-  Widget _flag(IconData icon, String text, Color c) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: c, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(color: c, fontWeight: FontWeight.w600))),
-        ]),
-      );
+  // ───────────── Başlıq və qiymət ─────────────
 
-  Widget _vinCard(TextStyle h) {
+  Widget _header() {
+    final d = l.discount;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(l.title, style: AppText.title),
+      if (l.subtitle.isNotEmpty) ...[
+        const SizedBox(height: 2),
+        Text(l.subtitle, style: AppText.footnote),
+      ],
+      const SizedBox(height: AppSpace.md),
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Flexible(child: Text('${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼', style: AppText.priceL)),
+        const SizedBox(width: AppSpace.md),
+        if (d != null) DiscountBadge(d, big: true),
+      ]),
+      const SizedBox(height: 2),
+      Text(
+        l.median == null
+            ? 'Bazar ortası: oxşar elan azdır (${l.sampleSize})'
+            : 'bazar ortası ~${fmtNum(l.median!.round())} ₼ · ${l.sampleSize} oxşar elan, ±1 il',
+        style: AppText.footnote.copyWith(fontFeatures: AppText.tab),
+      ),
+      if (l.priceDrop != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Qiymət ${fmtNum(l.previousPrice!)} ₼-dan endirilib (−${fmtNum(l.priceDrop!)} ₼)',
+              style: AppText.footnote.copyWith(color: AppColors.green, fontWeight: FontWeight.w600)),
+        ),
+      _PriceHistory(id: l.id),
+      const SizedBox(height: AppSpace.md),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        if (l.city.isNotEmpty) Pill(l.city, color: AppColors.muted, icon: Icons.place_outlined),
+        if (l.dateText.isNotEmpty) Pill(l.dateText, color: AppColors.muted, icon: Icons.schedule_rounded),
+        Pill(l.isSalon ? 'salon' : 'şəxsi', color: AppColors.muted, icon: Icons.person_outline_rounded),
+        if (l.views != null) Pill('${l.views} baxış', color: AppColors.muted, icon: Icons.visibility_outlined),
+        for (final x in l.labels) Pill(x, color: AppColors.orange),
+      ]),
+    ]);
+  }
+
+  Widget _stats() {
+    final m = l.median;
+    final diff = m == null ? null : (m - l.price).round();
+    final km = l.mileageKm;
+    final year = l.year;
+    return StatsRow(tiles: [
+      StatTile(
+        label: 'Fərq',
+        value: diff == null ? '—' : '${diff >= 0 ? '+' : '−'}${fmtNum(diff.abs())} ₼',
+        color: diff == null ? null : (diff >= 0 ? AppColors.green : AppColors.red),
+        hint: diff == null ? 'bazar yoxdur' : (diff >= 0 ? 'bazardan ucuz' : 'bazardan baha'),
+      ),
+      StatTile(
+        label: 'Bazar ortası',
+        value: m == null ? '—' : '~${fmtNum(m.round())} ₼',
+        hint: '${l.sampleSize} oxşar elan',
+      ),
+      if (km != null)
+        StatTile(label: 'Yürüş', value: '${fmtNum(km)} km', hint: year == null ? null : '$year')
+      else if (year != null)
+        StatTile(label: 'Buraxılış ili', value: '$year'),
+    ]);
+  }
+
+  // ───────────── Risklər ─────────────
+
+  List<Widget> _risks() {
+    final reds = [...l.redFlags, ..._vinMismatch];
+    final has = reds.isNotEmpty || l.warnings.isNotEmpty;
+    if (!has && !l.detailsLoaded) return const [];
+    return [
+      SectionHeader(
+        'Risklər',
+        trailing: has
+            ? Text('${reds.length + l.warnings.length}', style: AppText.caption.copyWith(fontFeatures: AppText.tab))
+            : null,
+      ),
+      Glass(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (!has) const FlagRow(Icons.check_circle_outline_rounded, 'Elanda risk tapılmadı', AppColors.green),
+          for (final r in reds) FlagRow(Icons.dangerous_outlined, r, AppColors.red),
+          for (final w in l.warnings) FlagRow(Icons.warning_amber_rounded, w, AppColors.orange),
+        ]),
+      ),
+    ];
+  }
+
+  // ───────────── VIN ─────────────
+
+  void _copyVin(String vin) {
+    Clipboard.setData(ClipboardData(text: vin));
+    HapticFeedback.lightImpact();
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('VIN kopyalandı')));
+  }
+
+  Widget _vinCard() {
     final vin = l.vin;
+    final info = _vin;
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text('VIN', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-          const SizedBox(width: 10),
-          if (vin != null)
-            Expanded(
+          const Icon(Icons.qr_code_2_rounded, size: 18, color: AppColors.muted),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: vin == null
+                ? Text(_loading ? 'Yüklənir...' : 'Elanda VIN yoxdur',
+                    style: AppText.callout.copyWith(color: AppColors.muted))
+                : GestureDetector(
+                    onTap: () => _copyVin(vin),
+                    child: Text(vin,
+                        style: AppText.callout.copyWith(
+                            fontFamily: 'monospace', fontWeight: FontWeight.w700, letterSpacing: .5)),
+                  ),
+          ),
+          if (_vinBusy)
+            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+          else if (vin != null)
+            Semantics(
+              button: true,
+              label: 'VIN-i kopyala',
               child: GestureDetector(
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: vin));
-                  HapticFeedback.lightImpact();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('VIN kopyalandı')));
-                },
-                child: Text(vin,
-                    style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: AppColors.cyan)),
+                onTap: () => _copyVin(vin),
+                child: const Icon(Icons.copy_rounded, size: 16, color: AppColors.muted),
               ),
             ),
-          if (_vinBusy)
-            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
         ]),
-        const SizedBox(height: 8),
-        if (vin == null)
-          Text(
-            _loading ? 'Yüklənir...' : 'Elanda VIN yoxdur. Satıcıdan VIN istə — verməsə, bu özü bir siqnaldır.',
-            style: const TextStyle(color: AppColors.muted),
-          )
-        else ...[
-          if (_vin != null && _vin!.ok)
+        if (vin == null && !_loading)
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpace.sm),
+            child: Text('Satıcıdan VIN istə — verməsə, bu özü bir siqnaldır.', style: AppText.footnote),
+          ),
+        if (vin != null) ...[
+          if (info != null && info.ok) ...[
+            const SizedBox(height: AppSpace.sm),
             Text(
-              'Deşifrə: ${_vin!.make} ${_vin!.model ?? ''} ${_vin!.year ?? ''}'
-              '${_vin!.country != null ? ' · ${_vin!.country}' : ''}'
-              '${(_vin!.engine ?? '').isNotEmpty ? ' · ${_vin!.engine}' : ''}',
-              style: const TextStyle(height: 1.4),
-            )
-          else if (_vin != null)
-            Text(_vin!.error ?? 'VIN deşifrə olunmadı (ABŞ standartında olmaya bilər)',
-                style: const TextStyle(color: AppColors.muted)),
-          if (_vinMismatch.isEmpty && _vin != null && _vin!.ok)
+              'Deşifrə: ${info.make} ${info.model ?? ''} ${info.year ?? ''}'
+              '${info.country != null ? ' · ${info.country}' : ''}'
+              '${(info.engine ?? '').isNotEmpty ? ' · ${info.engine}' : ''}',
+              style: AppText.callout.copyWith(height: 1.4),
+            ),
+          ] else if (info != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(info.error ?? 'VIN deşifrə olunmadı (ABŞ standartında olmaya bilər)', style: AppText.footnote),
+          ],
+          if (_vinMismatch.isEmpty && info != null && info.ok)
             const Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Text('Marka və il elanla uyğundur', style: TextStyle(color: AppColors.green)),
+              child: Row(children: [
+                Icon(Icons.check_circle_rounded, size: 14, color: AppColors.green),
+                SizedBox(width: 6),
+                Text('Marka və il elanla uyğundur', style: TextStyle(fontSize: 13, color: AppColors.green)),
+              ]),
             ),
-          const SizedBox(height: 10),
-          const Text('Auksion və qəza tarixçəsi:', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          const SizedBox(height: AppSpace.md),
+          const Text('Auksion və qəza tarixçəsi', style: AppText.caption),
           const SizedBox(height: 6),
-          Wrap(spacing: 8, runSpacing: 8, children: [
+          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             for (final e in VinCheck.historyLinks(vin).entries)
               GestureDetector(
                 onTap: () => _open(e.value),
-                child: Pill(e.key, color: AppColors.cyan, icon: Icons.open_in_new_rounded),
+                child: Pill(e.key, color: AppColors.green, icon: Icons.open_in_new_rounded),
               ),
           ]),
         ],
@@ -440,81 +394,139 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
     );
   }
 
-  List<Widget> _verdictView(CarVerdict v, TextStyle h) {
+  // ───────────── AI ─────────────
+
+  Widget _aiSection() {
+    final Widget child;
+    if (_aiBusy) {
+      child = const AiLoadingCard(text: 'Şəkillərə baxır: vuruq, rəng fərqi, qəza izləri...');
+    } else if (_verdict != null) {
+      child = _verdictView(_verdict!);
+    } else {
+      child = AiPromptCard(
+        description: 'Şəkillərə və təsvirə baxıb deyir: alım, yoxsa yox. Vuruq və rəng izlərini şəkildə '
+            'dairə ilə göstərir, maksimum alış qiyməti və satıcıya hazır mesaj verir.',
+        error: _aiError,
+        onTap: _loading ? null : _askAi,
+      );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      child: KeyedSubtree(key: ValueKey('$_aiBusy-${_verdict != null}-$_aiError'), child: child),
+    );
+  }
+
+  Widget _bullet(Widget lead, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 3), child: lead),
+          const SizedBox(width: AppSpace.sm + 2),
+          Expanded(child: Text(text, style: AppText.callout.copyWith(height: 1.4))),
+        ]),
+      );
+
+  Widget _verdictView(CarVerdict v) {
     final (color, icon) = switch (v.verdict) {
       'AL' => (AppColors.green, Icons.check_circle_rounded),
       'ALMA' => (AppColors.red, Icons.cancel_rounded),
       _ => (AppColors.orange, Icons.help_rounded),
     };
-    return [
-      const SizedBox(height: 16),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Glass(
-        glow: color,
-        borderColor: fade(color, .55),
+        color: AppColors.bg2,
+        borderColor: fade(color, .5),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AiHeader(
+            trailing: Semantics(
+              button: true,
+              label: 'AI-ı yenidən işə sal',
+              child: GestureDetector(
+                onTap: _loading ? null : _askAi,
+                child: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.muted),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
           Row(children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: fade(color, .16),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
+              decoration: BoxDecoration(color: fade(color, .16), borderRadius: BorderRadius.circular(AppRadius.sm)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(icon, color: color, size: 20),
                 const SizedBox(width: 6),
-                Text(v.verdict,
-                    style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 17)),
+                Text(v.verdict, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 17)),
               ]),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.md),
             if (v.maxPrice != null)
               Expanded(
-                child: Text('Maks alış: ${fmtNum(v.maxPrice!)} ₼', style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: Text('Maks alış: ${fmtNum(v.maxPrice!)} ₼',
+                    style: AppText.callout.copyWith(fontWeight: FontWeight.w700, fontFeatures: AppText.tab)),
               ),
           ]),
-          const SizedBox(height: 12),
-          Text(v.summary, style: const TextStyle(height: 1.4)),
-          for (final r in v.reasons)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Padding(padding: const EdgeInsets.only(top: 6), child: Icon(Icons.circle, size: 7, color: color)),
-                const SizedBox(width: 8),
-                Expanded(child: Text(r)),
-              ]),
+          const SizedBox(height: AppSpace.md),
+          Text(v.summary, style: AppText.body),
+          if (v.reasons.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            for (final r in v.reasons) _bullet(Icon(Icons.circle, size: 6, color: color), r),
+          ],
+          if (v.questions.isNotEmpty) ...[
+            const Divider(height: 28),
+            const Text('SATICIDAN SORUŞ', style: AppText.overline),
+            const SizedBox(height: AppSpace.sm),
+            for (final q in v.questions)
+              _bullet(const Icon(Icons.help_outline_rounded, size: 15, color: AppColors.muted), q),
+          ],
+          if ((v.sellerMessage ?? '').trim().isNotEmpty) ...[
+            const Divider(height: 28),
+            Row(children: [
+              const Expanded(child: Text('SATICIYA MESAJ', style: AppText.overline)),
+              GestureDetector(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: v.sellerMessage!));
+                  HapticFeedback.lightImpact();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı')));
+                },
+                child: const Pill('Kopyala', color: AppColors.green, icon: Icons.copy_rounded),
+              ),
+            ]),
+            const SizedBox(height: AppSpace.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.sm)),
+              child: SelectableText(v.sellerMessage!, style: AppText.callout.copyWith(height: 1.4)),
             ),
+          ],
         ]),
       ),
 
-      // Şəkil yoxlaması
+      // ── Şəkil yoxlaması ──
       if (v.photos.isNotEmpty) ...[
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpace.md),
         Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              const Icon(Icons.document_scanner_rounded, color: AppColors.cyan, size: 20),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text('AI ŞƏKİL YOXLAMASI',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: 1.1)),
-              ),
-              Text('${v.findings.length} əlamət', style: const TextStyle(color: AppColors.muted)),
+              const Icon(Icons.document_scanner_outlined, color: AppColors.muted, size: 18),
+              const SizedBox(width: AppSpace.sm),
+              const Expanded(child: Text('Şəkil yoxlaması', style: AppText.headline)),
+              Text('${v.findings.length} əlamət', style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
             ]),
             if (v.photoQuality != 'good')
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: Text(
                   v.photoQuality == 'insufficient'
                       ? 'Şəkillər qərar vermək üçün azdır — satıcıdan əlavə şəkil istə.'
                       : 'Bəzi hissələr şəkillərdə görünmür.',
-                  style: const TextStyle(color: AppColors.orange, fontSize: 13),
+                  style: AppText.footnote.copyWith(color: AppColors.orange),
                 ),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Container(
-                height: 280,
+                height: 260,
                 color: Colors.black,
                 child: Stack(children: [
                   PageView.builder(
@@ -524,9 +536,18 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                     itemBuilder: (_, i) => _MarkedCarPhoto(url: v.photos[i], findings: v.forImage(i)),
                   ),
                   Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Pill('${_aiPage + 1}/${v.photos.length}', color: AppColors.text),
+                    top: AppSpace.sm,
+                    right: AppSpace.sm,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: fade(AppColors.bg1, .75),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                      ),
+                      child: Text('${_aiPage + 1}/${v.photos.length}',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text, fontFeatures: AppText.tab)),
+                    ),
                   ),
                 ]),
               ),
@@ -536,17 +557,17 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => _goTo(f.image),
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpace.sm),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 5),
                       child: Icon(Icons.circle, size: 9, color: _weightColor(f.weight)),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(f.sign),
-                        Text('şəkil ${f.image + 1}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                        Text(f.sign, style: AppText.callout),
+                        Text('şəkil ${f.image + 1}', style: AppText.caption),
                       ]),
                     ),
                   ]),
@@ -555,54 +576,12 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
           ]),
         ),
       ],
-
-      if (v.questions.isNotEmpty) ...[
-        const SizedBox(height: 14),
-        Glass(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Satıcıdan soruş', style: h),
-            const SizedBox(height: 6),
-            for (final q in v.questions)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Icon(Icons.help_outline_rounded, size: 16, color: AppColors.cyan),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(q)),
-                ]),
-              ),
-          ]),
-        ),
-      ],
-
-      if ((v.sellerMessage ?? '').trim().isNotEmpty) ...[
-        const SizedBox(height: 14),
-        Glass(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Satıcıya mesaj', style: h),
-            const SizedBox(height: 6),
-            SelectableText(v.sellerMessage!),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: GestureDetector(
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: v.sellerMessage!));
-                  HapticFeedback.lightImpact();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı')));
-                },
-                child: const Pill('Kopyala', color: AppColors.cyan, icon: Icons.copy_rounded),
-              ),
-            ),
-          ]),
-        ),
-      ],
-      const SizedBox(height: 10),
+      const SizedBox(height: AppSpace.sm),
       const Text(
         'AI şəkillərə əsasən ehtimal verir. Almadan əvvəl maşını ustaya diaqnostikaya və qalınlıqölçənlə boya yoxlamasına apar.',
-        style: TextStyle(color: AppColors.muted, fontSize: 11),
+        style: AppText.caption,
       ),
-    ];
+    ]);
   }
 }
 
@@ -628,7 +607,7 @@ class _PriceHistory extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: AppSpace.sm),
       child: Wrap(spacing: 6, runSpacing: 6, children: [
         for (final e in h) Pill('${day(e[0])}: ${fmtNum(e[1])} ₼', color: AppColors.muted),
       ]),
@@ -729,50 +708,6 @@ class _CarMarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CarMarkPainter old) => old.findings != findings || old.imageSize != imageSize;
-}
-
-
-// ───────────── Sevimli düyməsi ─────────────
-
-class CarFavButton extends StatelessWidget {
-  const CarFavButton({super.key, required this.l, this.size = 22});
-  final CarListing l;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: CarStore.instance,
-        builder: (context, _) {
-          final on = CarStore.instance.isFavorite(l.id);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () async {
-              HapticFeedback.lightImpact();
-              final saved = await CarStore.instance.toggleFavorite(l);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(
-                  content: Text(saved ? 'Sevimlilərə əlavə olundu' : 'Sevimlilərdən silindi'),
-                  duration: const Duration(seconds: 2),
-                ));
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                child: Icon(
-                  on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  key: ValueKey(on),
-                  size: size,
-                  color: on ? AppColors.pink : AppColors.muted,
-                ),
-              ),
-            ),
-          );
-        },
-      );
 }
 
 // ───────────── Paylaş ─────────────

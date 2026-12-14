@@ -1,0 +1,864 @@
+/// Avto və Bina tabları üçün ortaq hissələr — Telefon tabı ilə eyni görünüş.
+/// Burada yalnız görünüş var; axtarış və hesablamalar öz fayllarında qalır.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../ui.dart';
+import 'results_screen.dart' show GlassBackButton;
+
+// ───────────────────────── Tab başlığı ─────────────────────────
+
+class TabHeader extends StatelessWidget {
+  const TabHeader({super.key, required this.icon, required this.title, required this.subtitle});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(8.4)),
+            child: Icon(icon, size: 19, color: AppColors.onGreen),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: AppText.title)),
+        ]),
+        const SizedBox(height: 4),
+        Text(subtitle, style: AppText.footnote),
+      ]);
+}
+
+// ───────────────────────── Filtr siyahısı ─────────────────────────
+
+const filterDivider = Divider(indent: 46);
+
+/// "Marka ........ BMW >" sətri. Basanda seçim pəncərəsi açılır.
+class FilterRow extends StatelessWidget {
+  const FilterRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.accent = false,
+    this.onClear,
+    this.enabled = true,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  final bool accent;
+
+  /// Verilibsə, ox əvəzinə "təmizlə" düyməsi görünür.
+  final VoidCallback? onClear;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 13),
+          child: Row(children: [
+            Icon(icon, size: 18, color: AppColors.muted),
+            const SizedBox(width: AppSpace.md),
+            Text(label, style: AppText.callout),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.callout.copyWith(
+                    color: accent ? AppColors.green : AppColors.muted,
+                    fontFeatures: AppText.tab,
+                  )),
+            ),
+            const SizedBox(width: 6),
+            if (onClear != null && enabled)
+              Semantics(
+                button: true,
+                label: '$label: təmizlə',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onClear!();
+                  },
+                  child: const Icon(Icons.cancel_rounded, size: 18, color: AppColors.faint),
+                ),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.faint),
+          ]),
+        ),
+      );
+}
+
+class FilterSwitchRow extends StatelessWidget {
+  const FilterSwitchRow({
+    super.key,
+    required this.label,
+    this.sub,
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+  });
+  final String label;
+  final String? sub;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, 6, AppSpace.sm, 6),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: AppText.callout),
+              if (sub != null) Text(sub!, style: AppText.caption),
+            ]),
+          ),
+          Switch.adaptive(value: value, activeTrackColor: AppColors.green, onChanged: enabled ? onChanged : null),
+        ]),
+      );
+}
+
+/// Seçim pəncərəsi (Telefon tabındakı kimi). Bağlananda [onClosed] çağırılır.
+Future<void> showFilterSheet(
+  BuildContext context,
+  String title,
+  Widget Function(StateSetter setSheet) body, {
+  VoidCallback? onClosed,
+}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg + MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const _SheetHandle(),
+            Row(children: [
+              Expanded(child: Text(title, style: AppText.headline)),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hazır')),
+            ]),
+            const SizedBox(height: AppSpace.sm),
+            body(setSheet),
+          ]),
+        ),
+      ),
+    ).whenComplete(() => onClosed?.call());
+
+/// Siyahıdan bir seçim (sıralama və s.). Seçilən dəyəri qaytarır.
+Future<T?> showChoiceSheet<T>(
+  BuildContext context, {
+  required String title,
+  required List<(T, String)> options,
+  required T selected,
+}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const _SheetHandle(),
+          Text(title, style: AppText.headline),
+          const SizedBox(height: AppSpace.md),
+          Glass(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const Divider(indent: AppSpace.lg),
+                ListTile(
+                  title: Text(options[i].$2, style: AppText.callout),
+                  trailing: options[i].$1 == selected
+                      ? const Icon(Icons.check_rounded, color: AppColors.green, size: 20)
+                      : null,
+                  onTap: () => Navigator.pop(ctx, options[i].$1),
+                ),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          width: 36,
+          height: 4,
+          margin: const EdgeInsets.only(bottom: AppSpace.md),
+          decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+        ),
+      );
+}
+
+/// min / maks rəqəm sahələri.
+Widget rangeFields(TextEditingController a, TextEditingController b, {String la = 'min', String lb = 'maks'}) =>
+    Row(children: [
+      Expanded(
+        child: TextField(
+          controller: a,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(labelText: la),
+        ),
+      ),
+      const SizedBox(width: AppSpace.md),
+      Expanded(
+        child: TextField(
+          controller: b,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(labelText: lb),
+        ),
+      ),
+    ]);
+
+/// "İstənilən", "≥ 2015", "≤ 30 000 ₼", "2015 – 2020".
+String rangeSummary(String a, String b, {String unit = ''}) {
+  final x = a.trim(), y = b.trim();
+  final u = unit.isEmpty ? '' : ' $unit';
+  if (x.isEmpty && y.isEmpty) return 'İstənilən';
+  if (x.isEmpty) return '≤ $y$u';
+  if (y.isEmpty) return '≥ $x$u';
+  return '$x – $y$u';
+}
+
+/// Seçim pəncərəsində çiplər.
+Widget chipWrap<T>(Iterable<T> all, bool Function(T) isOn, String Function(T) label, void Function(T) onTap) => Wrap(
+      spacing: AppSpace.sm,
+      runSpacing: AppSpace.sm,
+      children: [
+        for (final v in all) GlowChip(label: label(v), selected: isOn(v), onTap: () => onTap(v)),
+      ],
+    );
+
+/// Aşağıda sabit "Axtar" düyməsi (+ gedişat).
+class SearchBarButton extends StatelessWidget {
+  const SearchBarButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.busy = false,
+    this.progress = '',
+    this.icon = Icons.search_rounded,
+  });
+  final String label;
+  final VoidCallback onTap;
+  final bool busy;
+  final String progress;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        if (busy && progress.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: Glass(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(children: [
+                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(progress, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.footnote),
+                ),
+              ]),
+            ),
+          ),
+        GradientButton(label: busy ? 'Axtarılır...' : label, icon: icon, loading: busy, onTap: busy ? null : onTap),
+      ]);
+}
+
+/// İki-üç seçimli düymə sırası (Satış / Kirayə / Günlük).
+class SegmentRow<T> extends StatelessWidget {
+  const SegmentRow({super.key, required this.options, required this.selected, required this.onChanged});
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                if (options[i].$1 == selected) return;
+                HapticFeedback.selectionClick();
+                onChanged(options[i].$1);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: options[i].$1 == selected ? fade(AppColors.green, .14) : AppColors.card,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: options[i].$1 == selected ? fade(AppColors.green, .6) : AppColors.border,
+                    width: .8,
+                  ),
+                ),
+                child: Text(options[i].$2,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: options[i].$1 == selected ? AppColors.text : AppColors.muted,
+                    )),
+              ),
+            ),
+          ),
+        ],
+      ]);
+}
+
+// ───────────────────────── Nəticələr ─────────────────────────
+
+/// Geri düyməsi + böyük başlıq + alt sətir + xətalar.
+class ResultsHeader extends StatelessWidget {
+  const ResultsHeader({super.key, required this.title, this.subtitle, this.errors = const [], this.trailing});
+  final String title;
+  final String? subtitle;
+  final List<String> errors;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const GlassBackButton(),
+          const Spacer(),
+          if (trailing != null) trailing!,
+        ]),
+        const SizedBox(height: AppSpace.md),
+        Text(title, style: AppText.largeTitle.copyWith(fontFeatures: AppText.tab)),
+        if (subtitle != null && subtitle!.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(subtitle!, style: AppText.footnote),
+        ],
+        for (final e in errors)
+          Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: ErrorState(message: e)),
+      ]);
+}
+
+/// Bölmə başlığının sağında "Ən təzə ⇅".
+class SortControl extends StatelessWidget {
+  const SortControl({super.key, required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Sıralama: $label',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: AppText.caption.copyWith(color: AppColors.green)),
+            const Icon(Icons.unfold_more_rounded, size: 16, color: AppColors.green),
+          ]),
+        ),
+      );
+}
+
+/// Bir sıra çip, üfüqi sürüşür.
+class ChipStrip extends StatelessWidget {
+  const ChipStrip({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 38,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final c in children) Padding(padding: const EdgeInsets.only(right: AppSpace.sm), child: c),
+          ],
+        ),
+      );
+}
+
+/// Siyahı kartındakı saxla düyməsi (kartın küncündə).
+class CardSaveButton extends StatelessWidget {
+  const CardSaveButton({super.key, required this.listenable, required this.isSaved, required this.onToggle});
+  final Listenable listenable;
+  final bool Function() isSaved;
+  final Future<bool> Function() onToggle;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: listenable,
+        builder: (context, _) => Transform.translate(
+          offset: const Offset(6, -6),
+          child: HeartButton(
+            size: 20,
+            saved: isSaved(),
+            onTap: () async {
+              final s = await onToggle();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(
+                  duration: const Duration(milliseconds: 1200),
+                  content: Text(s ? 'Saxlanıldı' : 'Saxlanılanlardan silindi'),
+                ));
+            },
+          ),
+        ),
+      );
+}
+
+// ───────────────────────── Elan səhifəsi ─────────────────────────
+
+/// Şəkil qalereyası: tam en, yuxarıda düymələr, küncdə "3/8".
+class DetailGallery extends StatefulWidget {
+  const DetailGallery({
+    super.key,
+    required this.photos,
+    this.actions = const [],
+    this.onOpen,
+    this.loading = false,
+    this.height = 300,
+  });
+  final List<String> photos;
+  final List<Widget> actions;
+  final void Function(int index)? onOpen;
+  final bool loading;
+  final double height;
+
+  @override
+  State<DetailGallery> createState() => _DetailGalleryState();
+}
+
+class _DetailGalleryState extends State<DetailGallery> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final photos = widget.photos;
+    return SizedBox(
+      height: widget.height + top,
+      child: Stack(children: [
+        Positioned.fill(
+          child: ColoredBox(
+            color: AppColors.bg2,
+            child: photos.isEmpty
+                ? const Center(child: Icon(Icons.image_outlined, color: AppColors.faint, size: 32))
+                : PageView.builder(
+                    itemCount: photos.length,
+                    onPageChanged: (i) => setState(() => _page = i),
+                    itemBuilder: (_, i) => GestureDetector(
+                      onTap: widget.onOpen == null ? null : () => widget.onOpen!(i),
+                      child: netImage(photos[i]),
+                    ),
+                  ),
+          ),
+        ),
+        Positioned(
+          top: top + 8,
+          left: AppSpace.lg,
+          right: AppSpace.lg,
+          child: Row(children: [
+            const GlassBackButton(),
+            const Spacer(),
+            for (var i = 0; i < widget.actions.length; i++) ...[
+              if (i > 0) const SizedBox(width: AppSpace.sm),
+              widget.actions[i],
+            ],
+          ]),
+        ),
+        if (photos.length > 1)
+          Positioned(
+            right: AppSpace.md,
+            bottom: AppSpace.md,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: fade(AppColors.bg1, .75),
+                borderRadius: BorderRadius.circular(AppRadius.xs),
+              ),
+              child: Text('${_page + 1}/${photos.length}',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text, fontFeatures: AppText.tab)),
+            ),
+          ),
+        if (widget.loading) const Center(child: CircularProgressIndicator()),
+      ]),
+    );
+  }
+}
+
+/// Qalereyanın üstündəki 38×38 düymə.
+class SquareIconButton extends StatelessWidget {
+  const SquareIconButton({super.key, required this.icon, required this.onTap, required this.label});
+  final IconData icon;
+  final VoidCallback onTap;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: fade(AppColors.bg1, .72),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: AppColors.border, width: .8),
+            ),
+            child: Icon(icon, size: 19, color: AppColors.text),
+          ),
+        ),
+      );
+}
+
+/// Şəkillərə tam ekran baxış.
+void openPhotoViewer(BuildContext context, List<String> photos, int index) {
+  if (photos.isEmpty) return;
+  Navigator.of(context).push(PageRouteBuilder(
+    opaque: false,
+    barrierColor: Colors.black,
+    pageBuilder: (ctx, __, ___) => Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        PageView(
+          controller: PageController(initialPage: index),
+          children: [
+            for (final u in photos) InteractiveViewer(maxScale: 5, child: Center(child: Image.network(u))),
+          ],
+        ),
+        Positioned(top: MediaQuery.paddingOf(ctx).top + 8, left: 16, child: const GlassBackButton()),
+      ]),
+    ),
+    transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+  ));
+}
+
+/// Aşağıda sabit panel: "Saxla" + "saytda aç".
+class DetailBottomBar extends StatelessWidget {
+  const DetailBottomBar({
+    super.key,
+    required this.listenable,
+    required this.isSaved,
+    required this.onToggleSave,
+    required this.openLabel,
+    required this.onOpen,
+    this.openIcon = Icons.open_in_new_rounded,
+  });
+  final Listenable listenable;
+  final bool Function() isSaved;
+  final Future<bool> Function() onToggleSave;
+  final String openLabel;
+  final VoidCallback onOpen;
+  final IconData openIcon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.bg2,
+          border: Border(top: BorderSide(color: AppColors.border, width: .5)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, 10, AppSpace.lg, 10),
+            child: Row(children: [
+              ListenableBuilder(
+                listenable: listenable,
+                builder: (context, _) {
+                  final saved = isSaved();
+                  return Semantics(
+                    button: true,
+                    label: saved ? 'Saxlanılıb' : 'Saxla',
+                    child: GestureDetector(
+                      onTap: () async {
+                        HapticFeedback.lightImpact();
+                        final s = await onToggleSave();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(
+                            duration: const Duration(milliseconds: 1200),
+                            content: Text(s ? 'Saxlanıldı' : 'Saxlanılanlardan silindi'),
+                          ));
+                      },
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(color: saved ? fade(AppColors.green, .5) : AppColors.border),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              size: 20, color: saved ? AppColors.green : AppColors.text),
+                          const SizedBox(width: 6),
+                          Text(saved ? 'Saxlanılıb' : 'Saxla',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  color: saved ? AppColors.green : AppColors.text)),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: GradientButton(label: openLabel, icon: openIcon, onTap: onOpen)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Ümumi baxış kartı: rəngli nişan + bir cümlə səbəb.
+class QuickVerdictCard extends StatelessWidget {
+  const QuickVerdictCard({super.key, required this.color, required this.icon, required this.label, required this.reason});
+  final Color color;
+  final IconData icon;
+  final String label;
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        borderColor: fade(color, .45),
+        child: Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: fade(color, .14), borderRadius: BorderRadius.circular(AppRadius.sm)),
+            child: Icon(icon, color: color, size: 24),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: AppText.headline.copyWith(color: color == AppColors.muted ? AppColors.text : color)),
+              const SizedBox(height: 2),
+              Text(reason, style: AppText.footnote),
+            ]),
+          ),
+        ]),
+      );
+}
+
+/// 2–3 göstərici xanası yan-yana.
+class StatsRow extends StatelessWidget {
+  const StatsRow({super.key, required this.tiles});
+  final List<StatTile> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tiles.isEmpty) return const SizedBox.shrink();
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < tiles.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpace.sm),
+          Expanded(child: tiles[i]),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Ad solda, dəyər sağda (uzun dəyər alt sətirə keçir).
+class InfoRow extends StatelessWidget {
+  const InfoRow(this.label, this.value, {super.key, this.color});
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 128, child: Text(label, style: AppText.callout.copyWith(color: AppColors.muted))),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                style: AppText.callout.copyWith(color: color ?? AppColors.text, fontWeight: FontWeight.w500)),
+          ),
+        ]),
+      );
+}
+
+/// [InfoRow]-ları bir kartda, aralarında xətt.
+class InfoCard extends StatelessWidget {
+  const InfoCard({super.key, required this.rows});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 4),
+        child: Column(children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            rows[i],
+          ],
+        ]),
+      );
+}
+
+/// Risk / xəbərdarlıq sətri.
+class FlagRow extends StatelessWidget {
+  const FlagRow(this.icon, this.text, this.color, {super.key});
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: color, size: 18),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(text,
+                style: AppText.callout.copyWith(
+                  color: color == AppColors.muted ? AppColors.muted : AppColors.text,
+                  fontWeight: color == AppColors.red ? FontWeight.w600 : FontWeight.w400,
+                )),
+          ),
+        ]),
+      );
+}
+
+/// Təsvir kartı.
+class TextCard extends StatelessWidget {
+  const TextCard(this.text, {super.key, this.muted = false});
+  final String text;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        child: SelectableText(text, style: AppText.body.copyWith(color: muted ? AppColors.muted : AppColors.text)),
+      );
+}
+
+// ───────────────────────── AI blokları ─────────────────────────
+
+class AiHeader extends StatelessWidget {
+  const AiHeader({super.key, this.trailing});
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(color: fade(AppColors.green, .14), borderRadius: BorderRadius.circular(8)),
+          child: const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.green),
+        ),
+        const SizedBox(width: AppSpace.sm + 2),
+        const Expanded(child: Text('AI məsləhəti', style: AppText.headline)),
+        if (trailing != null) trailing!,
+      ]);
+}
+
+/// AI hələ işə salınmayıb: izah + "Analiz et".
+class AiPromptCard extends StatelessWidget {
+  const AiPromptCard({super.key, required this.description, required this.onTap, this.error});
+  final String description;
+  final VoidCallback? onTap;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        color: AppColors.bg2,
+        borderColor: fade(AppColors.green, .3),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const AiHeader(),
+          const SizedBox(height: AppSpace.sm),
+          Text(description, style: AppText.footnote),
+          if (error != null) ...[
+            const SizedBox(height: AppSpace.md),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.error_outline_rounded, size: 16, color: AppColors.red),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: Text(error!, style: AppText.footnote.copyWith(color: AppColors.red))),
+            ]),
+          ],
+          const SizedBox(height: AppSpace.md),
+          GradientButton(
+            label: error == null ? 'Analiz et' : 'Yenidən cəhd et',
+            icon: Icons.auto_awesome_rounded,
+            height: 46,
+            onTap: onTap,
+          ),
+        ]),
+      );
+}
+
+/// AI cavab verənə qədər skeleton.
+class AiLoadingCard extends StatefulWidget {
+  const AiLoadingCard({super.key, this.text = 'Şəkillərə və təsvirə baxır...'});
+  final String text;
+
+  @override
+  State<AiLoadingCard> createState() => _AiLoadingCardState();
+}
+
+class _AiLoadingCardState extends State<AiLoadingCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _bar(double w, [double h = 12]) => FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: w,
+        child: Container(
+          height: h,
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(color: AppColors.cardHi, borderRadius: BorderRadius.circular(AppRadius.xs)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        color: AppColors.bg2,
+        borderColor: fade(AppColors.green, .3),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const AiHeader(
+            trailing: SizedBox(
+                width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.green)),
+          ),
+          const SizedBox(height: AppSpace.md),
+          FadeTransition(
+            opacity: Tween(begin: .45, end: 1.0).animate(_c),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _bar(.35, 30),
+              _bar(.95),
+              _bar(.85),
+              _bar(.6),
+            ]),
+          ),
+          Text(widget.text, style: AppText.caption),
+        ]),
+      );
+}

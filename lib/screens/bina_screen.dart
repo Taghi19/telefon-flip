@@ -11,7 +11,7 @@ import '../location_card.dart';
 import '../metro.dart';
 import '../share.dart';
 import '../ui.dart';
-import 'results_screen.dart' show GlassBackButton;
+import 'detail_parts.dart';
 
 // ───────────────────────── Axtarış forması ─────────────────────────
 
@@ -30,12 +30,21 @@ class _BinaScreenState extends State<BinaScreen> {
   final _aTo = TextEditingController();
 
   static const _prefsKey = 'bina_filters_v1';
+  static const _rooms = ['1', '2', '3', '4', '5+'];
 
   @override
   void initState() {
     super.initState();
     HomeStore.instance.load();
     _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_pFrom, _pTo, _aFrom, _aTo]) {
+      c.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -60,7 +69,12 @@ class _BinaScreenState extends State<BinaScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
   }
 
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _search() async {
+    FocusScope.of(context).unfocus();
     final f = _f!
       ..priceFrom = _int(_pFrom)
       ..priceTo = _int(_pTo)
@@ -83,7 +97,7 @@ class _BinaScreenState extends State<BinaScreen> {
     final picked = await showModalBottomSheet<(String, String)>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.bg2,
+      useSafeArea: true,
       builder: (_) => _Picker<(String, String)>(title: 'Şəhər', items: cities, label: (c) => c.$2),
     );
     if (picked == null) return;
@@ -109,7 +123,7 @@ class _BinaScreenState extends State<BinaScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.bg2,
+      useSafeArea: true,
       builder: (_) => _Picker<BinaPlace>(
         title: 'Rayon, metro, qəsəbə',
         items: places,
@@ -125,190 +139,211 @@ class _BinaScreenState extends State<BinaScreen> {
     });
   }
 
-  Widget _card(String title, IconData icon, Widget child, {Widget? trailing}) => Padding(
-        padding: const EdgeInsets.only(top: 14),
-        child: Glass(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(gradient: AppColors.accent, borderRadius: BorderRadius.circular(10)),
-                child: Icon(icon, size: 16, color: Colors.white),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
-              if (trailing != null) trailing,
-            ]),
-            const SizedBox(height: 12),
-            child,
-          ]),
-        ),
-      );
+  // ───────────── Seçim pəncərələri ─────────────
 
-  Widget _two(TextEditingController a, TextEditingController b) => Row(children: [
-        Expanded(
-          child: TextField(
-              controller: a, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'min')),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextField(
-              controller: b, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'maks')),
-        ),
-      ]);
+  void _editCategory() {
+    final f = _f!;
+    showFilterSheet(
+      context,
+      'Əmlak',
+      (ss) => chipWrap<(String, String)>(
+        binaCategories,
+        (c) => f.categoryId == c.$1,
+        (c) => c.$2,
+        (c) => ss(() => f.categoryId = c.$1),
+      ),
+      onClosed: _refresh,
+    );
+  }
 
-  Widget _selector(String text, bool empty, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            color: fade(Colors.white, .06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: fade(Colors.white, .12)),
-          ),
-          child: Row(children: [
-            Expanded(
-              child: Text(text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: empty ? AppColors.muted : AppColors.text, fontWeight: FontWeight.w600)),
-            ),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.muted),
-          ]),
+  void _editRooms() {
+    final f = _f!;
+    showFilterSheet(
+      context,
+      'Otaq sayı',
+      (ss) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        chipWrap<String>(
+          _rooms,
+          f.roomIds.contains,
+          (r) => r,
+          (r) => ss(() => f.roomIds.contains(r) ? f.roomIds.remove(r) : f.roomIds.add(r)),
         ),
-      );
+        const SizedBox(height: AppSpace.sm),
+        const Text('Heç biri seçilməsə — hamısı axtarılır.', style: AppText.caption),
+      ]),
+      onClosed: _refresh,
+    );
+  }
 
-  Widget _shortcut(IconData icon, String label, int n, Color c, VoidCallback onTap) =>
-      ShortcutTile(icon: icon, label: label, count: n, onTap: onTap);
+  void _editPrice() {
+    final f = _f!;
+    showFilterSheet(context, 'Qiymət (₼${f.deal.suffix})', (_) => rangeFields(_pFrom, _pTo), onClosed: _refresh);
+  }
+
+  void _editArea(bool isLand) =>
+      showFilterSheet(context, isLand ? 'Sahə (sot)' : 'Sahə (m²)', (_) => rangeFields(_aFrom, _aTo), onClosed: _refresh);
+
+  void _editRepair() {
+    final f = _f!;
+    showFilterSheet(
+      context,
+      'Təmir',
+      (ss) => chipWrap<bool?>(
+        const [null, true, false],
+        (v) => f.hasRepair == v,
+        _repairLabel,
+        (v) => ss(() => f.hasRepair = v),
+      ),
+      onClosed: _refresh,
+    );
+  }
+
+  static String _repairLabel(bool? v) => v == null ? 'Fərqi yoxdur' : (v ? 'Təmirli' : 'Təmirsiz');
+
+  Future<void> _editSort() async {
+    final f = _f!;
+    final s = await showChoiceSheet<String>(context, title: 'Sıralama', options: binaSorts, selected: f.sort);
+    if (s != null && mounted) setState(() => f.sort = s);
+  }
+
+  // ───────────── UI ─────────────
 
   @override
   Widget build(BuildContext context) {
     final f = _f;
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final pad = MediaQuery.paddingOf(context);
     if (f == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final isLand = f.categoryId == '9';
+    final catName = binaCategories.where((c) => c.$1 == f.categoryId).map((c) => c.$2).firstOrNull ?? 'Mənzil';
+    final sortName = binaSorts.where((s) => s.$1 == f.sort).map((s) => s.$2).firstOrNull ?? 'Ən təzə';
+    final rooms = _rooms.where(f.roomIds.contains).toList();
     return Scaffold(
-      body: Stack(children: [
-        ListView(
-          padding: EdgeInsets.fromLTRB(18, MediaQuery.paddingOf(context).top + 8, 18, 190 + bottom),
-          children: [
-            const FadeSlideIn(
-              child: Row(children: [
-                Icon(Icons.home_work_rounded, size: 64, color: AppColors.cyan),
-                SizedBox(width: 16),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    GradientText('Bina',
-                        style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -.5)),
-                    SizedBox(height: 4),
-                    Text('bina.az elanları — satış, kirayə, günlük.',
-                        style: TextStyle(color: AppColors.muted, height: 1.35)),
-                  ]),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 14),
-            ListenableBuilder(
-              listenable: HomeStore.instance,
-              builder: (context, _) {
-                final st = HomeStore.instance;
-                return Row(children: [
-                  Expanded(
-                    child: _shortcut(Icons.bookmark_rounded, 'Saxlanılan', st.favorites.length, AppColors.pink,
-                        () => Navigator.of(context).push(fadeScaleRoute(const HomeListScreen(favorites: true)))),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _shortcut(Icons.history_rounded, 'Baxılan', st.recent.length, AppColors.cyan,
-                        () => Navigator.of(context).push(fadeScaleRoute(const HomeListScreen(favorites: false)))),
-                  ),
-                ]);
-              },
-            ),
-            _card(
-              'Elan növü',
-              Icons.swap_horiz_rounded,
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final d in Deal.values)
-                  GlowChip(label: d.label, selected: f.deal == d, onTap: () => setState(() => f.deal = d)),
-              ]),
-            ),
-            _card(
-              'Əmlak',
-              Icons.apartment_rounded,
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final c in binaCategories)
-                  GlowChip(label: c.$2, selected: f.categoryId == c.$1, onTap: () => setState(() => f.categoryId = c.$1)),
-              ]),
-            ),
-            _card(
-              'Yer',
-              Icons.place_rounded,
-              Column(children: [
-                _selector(f.cityName, false, _pickCity),
-                if (f.cityId == '1') ...[
-                  const SizedBox(height: 10),
-                  _selector(
-                    f.locationIds.isEmpty ? 'Rayon / metro / qəsəbə (boş = hamısı)' : f.locationNames.values.join(', '),
-                    f.locationIds.isEmpty,
-                    _pickPlaces,
-                  ),
-                ],
-              ]),
-              trailing: f.locationIds.isEmpty
-                  ? null
-                  : GestureDetector(
-                      onTap: () => setState(() {
-                        f
-                          ..locationIds = {}
-                          ..locationNames = {};
-                      }),
-                      child: const Pill('Təmizlə', color: AppColors.muted, icon: Icons.close_rounded),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Stack(children: [
+          ListView(
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 110),
+            children: [
+              const TabHeader(
+                icon: Icons.apartment_rounded,
+                title: 'Bina',
+                subtitle: 'bina.az elanları — satış, kirayə, günlük',
+              ),
+              const SizedBox(height: AppSpace.lg),
+              ListenableBuilder(
+                listenable: HomeStore.instance,
+                builder: (context, _) {
+                  final st = HomeStore.instance;
+                  return Row(children: [
+                    Expanded(
+                      child: ShortcutTile(
+                        icon: Icons.bookmark_rounded,
+                        label: 'Saxlanılan',
+                        count: st.favorites.length,
+                        onTap: () => Navigator.of(context).push(fadeScaleRoute(const HomeListScreen(favorites: true))),
+                      ),
                     ),
-            ),
-            if (!isLand)
-              _card(
-                'Otaq sayı',
-                Icons.meeting_room_rounded,
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final r in ['1', '2', '3', '4', '5+'])
-                    GlowChip(
-                      label: r,
-                      selected: f.roomIds.contains(r),
-                      onTap: () => setState(() => f.roomIds.contains(r) ? f.roomIds.remove(r) : f.roomIds.add(r)),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: ShortcutTile(
+                        icon: Icons.history_rounded,
+                        label: 'Baxılan',
+                        count: st.recent.length,
+                        onTap: () => Navigator.of(context).push(fadeScaleRoute(const HomeListScreen(favorites: false))),
+                      ),
                     ),
+                  ]);
+                },
+              ),
+              const SizedBox(height: AppSpace.lg),
+              SegmentRow<Deal>(
+                options: [for (final d in Deal.values) (d, d.label)],
+                selected: f.deal,
+                onChanged: (d) => setState(() => f.deal = d),
+              ),
+
+              // ── Əmlak və yer ──
+              const SectionHeader('Əmlak və yer'),
+              Glass(
+                padding: EdgeInsets.zero,
+                child: Column(children: [
+                  FilterRow(icon: Icons.apartment_outlined, label: 'Əmlak', value: catName, onTap: _editCategory),
+                  filterDivider,
+                  FilterRow(icon: Icons.location_city_outlined, label: 'Şəhər', value: f.cityName, onTap: _pickCity),
+                  if (f.cityId == '1') ...[
+                    filterDivider,
+                    FilterRow(
+                      icon: Icons.place_outlined,
+                      label: 'Rayon, metro',
+                      value: f.locationIds.isEmpty ? 'Hamısı' : f.locationNames.values.join(', '),
+                      accent: f.locationIds.isNotEmpty,
+                      onTap: _pickPlaces,
+                      onClear: f.locationIds.isEmpty
+                          ? null
+                          : () => setState(() {
+                                f
+                                  ..locationIds = {}
+                                  ..locationNames = {};
+                              }),
+                    ),
+                  ],
                 ]),
               ),
-            _card('Qiymət (₼${f.deal.suffix})', Icons.payments_rounded, _two(_pFrom, _pTo)),
-            _card(isLand ? 'Sahə (sot)' : 'Sahə (m²)', Icons.square_foot_rounded, _two(_aFrom, _aTo)),
-            if (!isLand)
-              _card(
-                'Təmir',
-                Icons.format_paint_rounded,
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  GlowChip(label: 'Fərqi yoxdur', selected: f.hasRepair == null, onTap: () => setState(() => f.hasRepair = null)),
-                  GlowChip(label: 'Təmirli', selected: f.hasRepair == true, onTap: () => setState(() => f.hasRepair = true)),
-                  GlowChip(label: 'Təmirsiz', selected: f.hasRepair == false, onTap: () => setState(() => f.hasRepair = false)),
+
+              // ── Filtrlər ──
+              const SectionHeader('Filtrlər'),
+              Glass(
+                padding: EdgeInsets.zero,
+                child: Column(children: [
+                  if (!isLand) ...[
+                    FilterRow(
+                      icon: Icons.meeting_room_outlined,
+                      label: 'Otaq',
+                      value: rooms.isEmpty ? 'Hamısı' : rooms.join(', '),
+                      accent: rooms.isNotEmpty,
+                      onTap: _editRooms,
+                    ),
+                    filterDivider,
+                  ],
+                  FilterRow(
+                    icon: Icons.payments_outlined,
+                    label: 'Qiymət',
+                    value: rangeSummary(_pFrom.text, _pTo.text, unit: '₼${f.deal.suffix}'),
+                    onTap: _editPrice,
+                  ),
+                  filterDivider,
+                  FilterRow(
+                    icon: Icons.square_foot_rounded,
+                    label: 'Sahə',
+                    value: rangeSummary(_aFrom.text, _aTo.text, unit: isLand ? 'sot' : 'm²'),
+                    onTap: () => _editArea(isLand),
+                  ),
+                  if (!isLand) ...[
+                    filterDivider,
+                    FilterRow(
+                      icon: Icons.format_paint_outlined,
+                      label: 'Təmir',
+                      value: _repairLabel(f.hasRepair),
+                      accent: f.hasRepair != null,
+                      onTap: _editRepair,
+                    ),
+                  ],
+                  filterDivider,
+                  FilterRow(icon: Icons.sort_rounded, label: 'Sıralama', value: sortName, onTap: _editSort),
                 ]),
               ),
-            _card(
-              'Sıralama',
-              Icons.sort_rounded,
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final s in binaSorts)
-                  GlowChip(label: s.$2, selected: f.sort == s.$1, onTap: () => setState(() => f.sort = s.$1)),
-              ]),
-            ),
-          ],
-        ),
-        Positioned(
-          left: 22,
-          right: 22,
-          bottom: bottom + 96,
-          child: GradientButton(label: 'Elan axtar', icon: Icons.search_rounded, onTap: _search),
-        ),
-      ]),
+            ],
+          ),
+
+          // ── Axtar düyməsi ──
+          Positioned(
+            left: AppSpace.lg,
+            right: AppSpace.lg,
+            bottom: pad.bottom + AppSpace.md,
+            child: SearchBarButton(label: 'Elan axtar', onTap: _search),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -337,55 +372,68 @@ class _PickerState<T> extends State<_Picker<T>> {
         .where((e) => _q.isEmpty || widget.label(e).toLowerCase().contains(_q.toLowerCase()))
         .toList();
     final multi = widget.multi;
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .8,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-            child: Row(children: [
-              Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-              if (multi != null) TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hazır')),
-            ]),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * .8,
+      child: Column(children: [
+        Center(
+          child: Container(
+            width: 36,
+            height: 4,
+            margin: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.md),
+            decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Axtar...',
-                prefixIcon: Icon(Icons.search_rounded, color: AppColors.muted),
-              ),
-              onChanged: (v) => setState(() => _q = v.trim()),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.sm, AppSpace.sm),
+          child: Row(children: [
+            Expanded(child: Text(widget.title, style: AppText.headline)),
+            if (multi != null) TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hazır')),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+          child: TextField(
+            decoration: const InputDecoration(
+              hintText: 'Axtar...',
+              prefixIcon: Icon(Icons.search_rounded, size: 20),
             ),
+            onChanged: (v) => setState(() => _q = v.trim()),
           ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (_, i) {
-                final it = items[i];
-                final g = widget.group?.call(it);
-                final header = g != null && (i == 0 || widget.group!(items[i - 1]) != g)
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
-                        child: Text(g.toUpperCase(),
-                            style: const TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w800, fontSize: 12)),
-                      )
-                    : null;
-                final Widget tile = multi == null
-                    ? ListTile(title: Text(widget.label(it)), onTap: () => Navigator.pop(context, it))
-                    : CheckboxListTile(
-                        value: multi.contains(widget.idOf!(it)),
-                        title: Text(widget.label(it)),
-                        onChanged: (v) =>
-                            setState(() => v == true ? multi.add(widget.idOf!(it)) : multi.remove(widget.idOf!(it))),
-                      );
-                return header == null ? tile : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, tile]);
-              },
-            ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Expanded(
+          child: ListView.builder(
+            itemCount: items.length,
+            itemBuilder: (_, i) {
+              final it = items[i];
+              final g = widget.group?.call(it);
+              final header = g != null && (i == 0 || widget.group!(items[i - 1]) != g)
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpace.lg, 14, AppSpace.lg, 4),
+                      child: Text(g.toUpperCase(), style: AppText.overline),
+                    )
+                  : null;
+              final Widget tile = multi == null
+                  ? ListTile(
+                      title: Text(widget.label(it), style: AppText.callout),
+                      trailing: const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.faint),
+                      onTap: () => Navigator.pop(context, it),
+                    )
+                  : CheckboxListTile(
+                      value: multi.contains(widget.idOf!(it)),
+                      activeColor: AppColors.green,
+                      checkColor: AppColors.onGreen,
+                      title: Text(widget.label(it), style: AppText.callout),
+                      onChanged: (v) =>
+                          setState(() => v == true ? multi.add(widget.idOf!(it)) : multi.remove(widget.idOf!(it))),
+                    );
+              return header == null
+                  ? tile
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, tile]);
+            },
           ),
-        ]),
-      ),
+        ),
+      ]),
     );
   }
 }
@@ -456,11 +504,22 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
     _more();
   }
 
+  Future<void> _pickSort() async {
+    final s = await showChoiceSheet<String>(
+      context,
+      title: 'Sıralama',
+      options: binaSorts,
+      selected: widget.filters.sort,
+    );
+    if (s != null && mounted) _resort(s);
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = widget.filters;
     final top = MediaQuery.paddingOf(context).top;
     final where = [f.cityName, ...f.locationNames.values.take(2), if (f.locationNames.length > 2) '…'].join(', ');
+    final sortName = binaSorts.where((s) => s.$1 == f.sort).map((s) => s.$2).firstOrNull ?? 'Ən təzə';
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
@@ -473,54 +532,41 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
         child: ListView.builder(
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+          padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
           itemCount: _items.length + 2,
           itemBuilder: (context, i) {
             if (i == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const GlassBackButton(),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        GradientText(_total == 0 && _loading ? 'Axtarılır...' : '${fmtNum(_total)} elan',
-                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-                        Text('${f.deal.label} · $where', style: const TextStyle(color: AppColors.muted)),
-                      ]),
-                    ),
-                  ]),
-                  const SizedBox(height: 12),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final s in binaSorts) GlowChip(label: s.$2, selected: f.sort == s.$1, onTap: () => _resort(s.$1)),
-                  ]),
-                ]),
-              );
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ResultsHeader(
+                  title: _total == 0 && _loading ? 'Axtarılır...' : '${fmtNum(_total)} elan',
+                  subtitle: '${f.deal.label} · $where',
+                ),
+                SectionHeader('Elanlar', trailing: SortControl(label: sortName, onTap: _pickSort)),
+              ]);
             }
             if (i == _items.length + 1) {
               if (_error != null) {
-                return Column(children: [
-                  Pill(_error!, color: AppColors.orange, icon: Icons.warning_amber_rounded),
-                  TextButton.icon(
-                      onPressed: _more, icon: const Icon(Icons.refresh_rounded), label: const Text('Yenidən cəhd et')),
-                ]);
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.sm),
+                  child: ErrorState(message: _error!, onRetry: _more),
+                );
               }
               if (_loading) {
                 return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
               }
               if (_items.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.only(top: 40),
-                  child: Text('Uyğun elan yoxdur.', style: TextStyle(color: AppColors.muted)),
+                return const EmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'Uyğun elan yoxdur',
+                  message: 'Filtrləri genişləndir: başqa rayon, geniş qiymət və ya sahə aralığı.',
                 );
               }
               return const SizedBox(height: 20);
             }
             final l = _items[i - 1];
             return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: FadeSlideIn(delay: Duration(milliseconds: 30 * (i % 10)), child: HomeCard(l: l)),
+              padding: const EdgeInsets.only(bottom: AppSpace.sm),
+              child: FadeSlideIn(delay: Duration(milliseconds: 25 * (i < 8 ? i : 0)), child: HomeCard(l: l)),
             );
           },
         ),
@@ -529,7 +575,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
   }
 }
 
-// ───────────────────────── Sevimlilər / son baxılanlar ─────────────────────────
+// ───────────────────────── Saxlanılan / Baxılan ─────────────────────────
 
 class HomeListScreen extends StatelessWidget {
   const HomeListScreen({super.key, required this.favorites});
@@ -545,33 +591,25 @@ class HomeListScreen extends StatelessWidget {
           final st = HomeStore.instance;
           final list = favorites ? st.favorites : st.recent;
           return ListView.builder(
-            padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
             itemCount: list.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      const GlassBackButton(),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: GradientText(favorites ? 'Sevimli evlər' : 'Son baxdıqlarım',
-                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-                      ),
-                      if (!favorites && list.isNotEmpty)
-                        GestureDetector(
-                          onTap: st.clearRecent,
-                          child: const Pill('Təmizlə', color: AppColors.muted, icon: Icons.delete_outline_rounded),
-                        ),
-                    ]),
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ResultsHeader(
+                      title: favorites ? 'Saxlanılan' : 'Baxılan',
+                      subtitle: list.isEmpty ? null : '${list.length} elan',
+                      trailing: !favorites && list.isNotEmpty
+                          ? TextButton(onPressed: st.clearRecent, child: const Text('Təmizlə'))
+                          : null,
+                    ),
                     if (list.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 40),
-                        child: Text(
-                          favorites ? 'Hələ sevimli elan yoxdur.\nElanda ♥ düyməsinə toxun.' : 'Hələ heç bir elana baxmamısan.',
-                          style: const TextStyle(color: AppColors.muted),
-                        ),
+                      EmptyState(
+                        icon: favorites ? Icons.bookmark_border_rounded : Icons.history_rounded,
+                        title: favorites ? 'Saxlanılan elan yoxdur' : 'Hələ heç bir elana baxmamısan',
+                        message: favorites ? 'Elanda "Saxla" düyməsinə bas — qiyməti düşəndə burada görünəcək.' : null,
                       ),
                   ]),
                 );
@@ -579,16 +617,13 @@ class HomeListScreen extends StatelessWidget {
               final l = list[i - 1];
               final drop = favorites ? st.dropOf(l) : null;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  HomeCard(l: l),
-                  if (drop != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6, left: 8),
-                      child: Pill('Saxlayandan bəri −${fmtNum(drop)} ${l.cur}',
-                          color: AppColors.green, icon: Icons.south_rounded),
-                    ),
-                ]),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: HomeCard(
+                  l: l,
+                  extra: drop == null
+                      ? null
+                      : Pill('Saxlayandan bəri −${fmtNum(drop)} ${l.cur}', color: AppColors.green, icon: Icons.south_rounded),
+                ),
               );
             },
           );
@@ -600,91 +635,72 @@ class HomeListScreen extends StatelessWidget {
 
 // ───────────────────────── Kart ─────────────────────────
 
+/// Ev kartı: şəkil, qiymət, başlıq, yer və vaxt, əsas xüsusiyyətlər.
 class HomeCard extends StatelessWidget {
-  const HomeCard({super.key, required this.l});
+  const HomeCard({super.key, required this.l, this.extra});
   final HomeListing l;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
+    final tags = <Widget>[
+      if (l.perM2 != null) Pill('${fmtNum(l.perM2!)} ${l.cur}/m²', color: AppColors.muted),
+      if (l.hasRepair) const Pill('təmirli', color: AppColors.green),
+      if (l.hasBillOfSale) const Pill('kupça', color: AppColors.muted),
+      if (l.hasMortgage) const Pill('ipoteka', color: AppColors.muted),
+      if (l.agency != null) const Pill('agentlik', color: AppColors.muted),
+    ];
+    final meta = [l.subtitle, l.dateText].where((e) => e.isNotEmpty).join(' · ');
     return GestureDetector(
-      onTap: () => Navigator.of(context).push(fadeScaleRoute(BinaDetailScreen(listing: l))),
       onLongPress: () {
         HapticFeedback.mediumImpact();
         showHomeShare(context, l);
       },
-      child: Glass(
-        padding: const EdgeInsets.all(10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(width: 112, height: 90, child: netImage(l.thumb)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(l.priceText, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                ),
-                HomeFavButton(l: l, size: 20),
+      child: Tilt3D(
+        onTap: () => Navigator.of(context).push(fadeScaleRoute(BinaDetailScreen(listing: l))),
+        child: Glass(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: SizedBox(width: 104, height: 78, child: netImage(l.thumb)),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Text(l.priceText, style: AppText.priceM)),
+                  CardSaveButton(
+                    listenable: HomeStore.instance,
+                    isSaved: () => HomeStore.instance.isFavorite(l.id),
+                    onToggle: () => HomeStore.instance.toggleFavorite(l),
+                  ),
+                ]),
+                if (l.title.isNotEmpty)
+                  Text(l.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
+                ],
+                if (tags.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Wrap(spacing: 4, runSpacing: 4, children: [
+                      ...tags.take(3),
+                      if (tags.length > 3) Pill('+${tags.length - 3}', color: AppColors.muted),
+                    ]),
+                  ),
+                if (extra != null) Padding(padding: const EdgeInsets.only(top: 6), child: extra!),
               ]),
-              if (l.title.isNotEmpty)
-                Text(l.title,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (l.subtitle.isNotEmpty)
-                Text(l.subtitle,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-              const SizedBox(height: 4),
-              Wrap(spacing: 4, runSpacing: 4, children: [
-                if (l.perM2 != null) Pill('${fmtNum(l.perM2!)} ${l.cur}/m²', color: AppColors.cyan),
-                if (l.hasRepair) const Pill('təmirli', color: AppColors.green),
-                if (l.hasBillOfSale) const Pill('kupça', color: AppColors.blue),
-                if (l.hasMortgage) const Pill('ipoteka', color: AppColors.violet),
-                if (l.agency != null) const Pill('agentlik', color: AppColors.pink),
-                if (l.dateText.isNotEmpty) Pill(l.dateText, color: AppColors.muted),
-              ]),
-            ]),
-          ),
-        ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
-}
-
-class HomeFavButton extends StatelessWidget {
-  const HomeFavButton({super.key, required this.l, this.size = 22});
-  final HomeListing l;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: HomeStore.instance,
-        builder: (context, _) {
-          final on = HomeStore.instance.isFavorite(l.id);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () async {
-              HapticFeedback.lightImpact();
-              final saved = await HomeStore.instance.toggleFavorite(l);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(
-                  content: Text(saved ? 'Sevimlilərə əlavə olundu' : 'Sevimlilərdən silindi'),
-                  duration: const Duration(seconds: 2),
-                ));
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Icon(
-                on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                size: size,
-                color: on ? AppColors.pink : AppColors.muted,
-              ),
-            ),
-          );
-        },
-      );
 }
 
 Future<void> showHomeShare(BuildContext context, HomeListing l) => showShareSheet(
@@ -709,7 +725,6 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
   HomeListing get l => widget.listing;
   bool _loading = false;
   String? _error;
-  int _page = 0;
 
   @override
   void initState() {
@@ -732,31 +747,6 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
   }
 
   void _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-
-  void _openPhoto(int i) {
-    Navigator.of(context).push(PageRouteBuilder(
-      opaque: false,
-      barrierColor: Colors.black,
-      pageBuilder: (_, __, ___) => Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(children: [
-          PageView(
-            controller: PageController(initialPage: i),
-            children: [
-              for (final u in l.photos) InteractiveViewer(maxScale: 5, child: Center(child: Image.network(u))),
-            ],
-          ),
-          Positioned(top: MediaQuery.paddingOf(context).top + 8, left: 16, child: const GlassBackButton()),
-        ]),
-      ),
-      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
-    ));
-  }
-
-  Widget _iconBtn(IconData icon, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Glass(blur: true, radius: 16, padding: const EdgeInsets.all(10), child: Icon(icon, size: 20, color: AppColors.text)),
-      );
 
   /// Ən yaxın 2 metro stansiyası: məsafə və piyada vaxtı. Toxunanda piyada marşrut açılır.
   Widget? _metroRows() {
@@ -802,120 +792,90 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
     );
   }
 
-  Widget _row(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 110, child: Text(k, style: const TextStyle(color: AppColors.muted))),
-          Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600))),
-        ]),
-      );
-
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
     final photos = l.photos.isEmpty ? [if (l.thumb != null) l.thumb!] : l.photos;
     final desc = (l.description ?? '').trim();
+    final title = (l.h1 ?? '').isNotEmpty ? l.h1! : l.title;
+    final tiles = <StatTile>[
+      if (l.rooms != null) StatTile(label: 'Otaq', value: '${l.rooms}'),
+      if (l.area != null) StatTile(label: 'Sahə', value: l.areaText),
+      if (l.floor != null && l.floors != null) StatTile(label: 'Mərtəbə', value: '${l.floor} / ${l.floors}'),
+    ];
+    final info = <Widget>[
+      if (l.category != null) InfoRow('Kateqoriya', l.category!),
+      InfoRow('Təmir', l.hasRepair ? 'var' : 'yoxdur'),
+      if (l.deal == Deal.sale)
+        InfoRow('Kupça', l.hasBillOfSale ? 'var' : 'yoxdur', color: l.hasBillOfSale ? AppColors.green : null),
+      if (l.deal == Deal.sale) InfoRow('İpoteka', l.hasMortgage ? 'mümkündür' : 'yox'),
+      if ((l.residence ?? '').isNotEmpty) InfoRow('Kompleks', l.residence!),
+      if ((l.agency ?? '').isNotEmpty) InfoRow('Agentlik', l.agency!),
+    ];
     return Scaffold(
+      backgroundColor: AppColors.bg1,
+      bottomNavigationBar: DetailBottomBar(
+        listenable: HomeStore.instance,
+        isSaved: () => HomeStore.instance.isFavorite(l.id),
+        onToggleSave: () => HomeStore.instance.toggleFavorite(l),
+        openLabel: 'bina.az-da aç',
+        openIcon: Icons.call_rounded,
+        onOpen: () => _open(l.url),
+      ),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          SizedBox(
-            height: 300 + top,
-            child: Stack(children: [
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
-                  child: photos.isEmpty
-                      ? Container(color: Colors.black26)
-                      : PageView.builder(
-                          itemCount: photos.length,
-                          onPageChanged: (i) => setState(() => _page = i),
-                          itemBuilder: (_, i) => GestureDetector(
-                            onTap: l.photos.isEmpty ? null : () => _openPhoto(i),
-                            child: netImage(photos[i]),
-                          ),
-                        ),
-                ),
-              ),
-              Positioned(
-                top: top + 8,
-                left: 16,
-                right: 16,
-                child: Row(children: [
-                  const GlassBackButton(),
-                  const Spacer(),
-                  Glass(blur: true, radius: 16, padding: const EdgeInsets.all(8), child: HomeFavButton(l: l)),
-                  const SizedBox(width: 8),
-                  _iconBtn(Icons.ios_share_rounded, () => showHomeShare(context, l)),
-                  const SizedBox(width: 8),
-                  _iconBtn(Icons.open_in_new_rounded, () => _open(l.url)),
-                ]),
-              ),
-              if (photos.length > 1)
-                Positioned(bottom: 14, right: 18, child: Pill('${_page + 1}/${photos.length}', color: AppColors.text)),
-              if (_loading) const Center(child: CircularProgressIndicator()),
-            ]),
+          DetailGallery(
+            photos: photos,
+            loading: _loading,
+            onOpen: l.photos.isEmpty ? null : (i) => openPhotoViewer(context, l.photos, i),
+            actions: [
+              SquareIconButton(icon: Icons.ios_share_rounded, label: 'Paylaş', onTap: () => showHomeShare(context, l)),
+            ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xl),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Glass(
+              // ── Başlıq və qiymət ──
+              FadeSlideIn(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if ((l.h1 ?? '').isNotEmpty)
-                    Text(l.h1!, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))
-                  else if (l.title.isNotEmpty)
-                    Text(l.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  if (l.subtitle.isNotEmpty) Text(l.subtitle, style: const TextStyle(color: AppColors.muted)),
-                  const SizedBox(height: 10),
-                  GradientText(l.priceText, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900)),
-                  if (l.perM2 != null)
-                    Text('1 m² ≈ ${fmtNum(l.perM2!)} ${l.cur}', style: const TextStyle(color: AppColors.muted)),
-                  const SizedBox(height: 10),
+                  if (title.isNotEmpty) Text(title, style: AppText.title),
+                  if (l.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(l.subtitle, style: AppText.footnote),
+                  ],
+                  const SizedBox(height: AppSpace.md),
+                  Text(l.priceText, style: AppText.priceL),
+                  if (l.perM2 != null) ...[
+                    const SizedBox(height: 2),
+                    Text('1 m² ≈ ${fmtNum(l.perM2!)} ${l.cur}', style: AppText.footnote.copyWith(fontFeatures: AppText.tab)),
+                  ],
+                  const SizedBox(height: AppSpace.md),
                   Wrap(spacing: 6, runSpacing: 6, children: [
-                    Pill(l.deal.label, color: AppColors.violet),
+                    Pill(l.deal.label, color: AppColors.muted, icon: Icons.sell_outlined),
                     if (l.contactType != null)
-                      Pill(l.contactType!, color: AppColors.pink, icon: Icons.person_rounded)
+                      Pill(l.contactType!, color: AppColors.muted, icon: Icons.person_outline_rounded)
                     else if (l.agency != null)
-                      const Pill('agentlik', color: AppColors.pink, icon: Icons.person_rounded),
-                    if (l.dateText.isNotEmpty) Pill(l.dateText, color: AppColors.blue, icon: Icons.schedule_rounded),
-                    if (l.views != null) Pill('${l.views} baxış', color: AppColors.cyan, icon: Icons.visibility_rounded),
+                      const Pill('agentlik', color: AppColors.muted, icon: Icons.person_outline_rounded),
+                    if (l.dateText.isNotEmpty) Pill(l.dateText, color: AppColors.muted, icon: Icons.schedule_rounded),
+                    if (l.views != null) Pill('${l.views} baxış', color: AppColors.muted, icon: Icons.visibility_outlined),
                     if (l.isVipped) const Pill('VIP', color: AppColors.orange),
                   ]),
                 ]),
               ),
+              if (tiles.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                FadeSlideIn(delay: const Duration(milliseconds: 40), child: StatsRow(tiles: tiles)),
+              ],
               if (_error != null) ...[
-                const SizedBox(height: 14),
-                Glass(
-                  borderColor: fade(AppColors.orange, .5),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text('Detallar yüklənmədi: $_error', style: const TextStyle(color: AppColors.orange)),
-                    ),
-                    if (!_error!.contains('silinib'))
-                      TextButton.icon(
-                          onPressed: _loadDetails,
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('Yenidən')),
-                  ]),
+                const SizedBox(height: AppSpace.md),
+                ErrorState(
+                  message: 'Detallar yüklənmədi: $_error',
+                  onRetry: _error!.contains('silinib') ? null : _loadDetails,
                 ),
               ],
-              const SizedBox(height: 14),
-              Glass(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Məlumat', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  const SizedBox(height: 6),
-                  if (l.category != null) _row('Kateqoriya', l.category!),
-                  if (l.rooms != null) _row('Otaq', '${l.rooms}'),
-                  if (l.area != null) _row('Sahə', l.areaText),
-                  if (l.floor != null && l.floors != null) _row('Mərtəbə', '${l.floor} / ${l.floors}'),
-                  _row('Təmir', l.hasRepair ? 'var' : 'yoxdur'),
-                  if (l.deal == Deal.sale) _row('Kupça', l.hasBillOfSale ? 'var' : 'yoxdur'),
-                  if (l.deal == Deal.sale) _row('İpoteka', l.hasMortgage ? 'mümkündür' : 'yox'),
-                  if (l.residence != null && l.residence!.isNotEmpty) _row('Kompleks', l.residence!),
-                  if (l.agency != null && l.agency!.isNotEmpty) _row('Agentlik', l.agency!),
-                ]),
-              ),
-              const SizedBox(height: 14),
+
+              // ── Yer ──
+              const SectionHeader('Yer'),
               LocationCard(
                 mapsUrl: l.mapsUrl,
                 lat: l.lat,
@@ -925,22 +885,16 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
                 loading: _loading,
                 extra: _metroRows(),
               ),
-              const SizedBox(height: 14),
-              Glass(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Təsvir', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    desc.isNotEmpty ? desc : (_loading ? 'Yüklənir...' : '(təsvir yoxdur)'),
-                    style: const TextStyle(height: 1.45, color: AppColors.text),
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 20),
-              GradientButton(
-                label: 'bina.az-da aç (zəng / mesaj)',
-                icon: Icons.call_rounded,
-                onTap: () => _open(l.url),
+
+              // ── Məlumat ──
+              const SectionHeader('Məlumat'),
+              InfoCard(rows: info),
+
+              // ── Təsvir ──
+              const SectionHeader('Təsvir'),
+              TextCard(
+                desc.isNotEmpty ? desc : (_loading ? 'Yüklənir...' : '(təsvir yoxdur)'),
+                muted: desc.isEmpty,
               ),
             ]),
           ),
