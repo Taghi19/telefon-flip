@@ -1,7 +1,7 @@
 name: telefon_flip
 description: tap.az + lalafo iPhone axtarışı və AI məsləhətçi
 publish_to: "none"
-version: 1.14.0+19
+version: 1.15.0+20
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -17,6 +17,7 @@ dependencies:
   local_auth: ">=2.3.0 <4.0.0"
   flutter_map: ">=7.0.2 <9.0.0"
   latlong2: ^0.9.1
+  app_links: ^6.3.2
 
 dev_dependencies:
   flutter_test:
