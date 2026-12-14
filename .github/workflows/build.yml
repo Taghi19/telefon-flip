@@ -22,6 +22,15 @@ jobs:
           cp pubspec.yaml app/pubspec.yaml
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Telefon Flip'" app/ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'Telefon Flip-i Face ID ilə kilidləmək üçün'" app/ios/Runner/Info.plist
+          # Deep link: telefonflip://elan/<sayt>/<id>
+          /usr/libexec/PlistBuddy \
+            -c "Add :CFBundleURLTypes array" \
+            -c "Add :CFBundleURLTypes:0 dict" \
+            -c "Add :CFBundleURLTypes:0:CFBundleURLName string az.taghi.telefonflip" \
+            -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" \
+            -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string telefonflip" \
+            -c "Add :FlutterDeepLinkingEnabled bool false" \
+            app/ios/Runner/Info.plist
 
       - name: Kod yoxlaması
         working-directory: app
@@ -60,6 +69,19 @@ jobs:
           rm -rf app/lib && cp -R lib app/lib && cp pubspec.yaml app/pubspec.yaml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' app/android/app/src/main/AndroidManifest.xml
           find app/android -name MainActivity.kt -exec sed -i 's/FlutterActivity/FlutterFragmentActivity/g' {} +
+          python3 - <<'PY'
+          p = 'app/android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          f = ('<intent-filter>'
+               '<action android:name="android.intent.action.VIEW"/>'
+               '<category android:name="android.intent.category.DEFAULT"/>'
+               '<category android:name="android.intent.category.BROWSABLE"/>'
+               '<data android:scheme="telefonflip"/>'
+               '</intent-filter>'
+               '<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>')
+          i = s.index('</activity>')
+          open(p, 'w').write(s[:i] + f + s[i:])
+          PY
           cd app && flutter pub get && flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
