@@ -141,11 +141,11 @@ class _SearchScreenState extends State<SearchScreen> {
                   width: 36,
                   height: 4,
                   margin: const EdgeInsets.only(bottom: AppSpace.md),
-                  decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
               Row(children: [
-                Expanded(child: Text(title, style: AppText.headline)),
+                Expanded(child: Text(title, style: context.type.headline)),
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hazır')),
               ]),
               const SizedBox(height: AppSpace.sm),
@@ -176,7 +176,7 @@ class _SearchScreenState extends State<SearchScreen> {
           TextButton(onPressed: () => setSheet(all), child: const Text('Hamısını seç')),
           TextButton(
             onPressed: () => setSheet(none),
-            style: TextButton.styleFrom(foregroundColor: AppColors.muted),
+            style: TextButton.styleFrom(foregroundColor: context.palette.muted),
             child: const Text('Təmizlə'),
           ),
         ]),
@@ -211,7 +211,7 @@ class _SearchScreenState extends State<SearchScreen> {
       (ss) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _chipSet(ss, _storages, f.storages, (s) => s),
         const SizedBox(height: AppSpace.sm),
-        const Text('Heç biri seçilməsə — hamısı axtarılır.', style: AppText.caption),
+        Text('Heç biri seçilməsə — hamısı axtarılır.', style: context.type.caption),
       ]),
     );
   }
@@ -245,9 +245,9 @@ class _SearchScreenState extends State<SearchScreen> {
     _sheet(
       'Bazardan ucuzluq',
       (ss) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(f.minDiscount == 0 ? 'Hamısı' : '≥ ${f.minDiscount}%', style: AppText.priceL),
+        Text(f.minDiscount == 0 ? 'Hamısı' : '≥ ${f.minDiscount}%', style: context.type.priceL),
         const SizedBox(height: 4),
-        const Text('Elan bazar ortasından ən azı bu qədər ucuz olmalıdır.', style: AppText.footnote),
+        Text('Elan bazar ortasından ən azı bu qədər ucuz olmalıdır.', style: context.type.footnote),
         Slider(
           value: f.minDiscount.toDouble(),
           min: 0,
@@ -280,22 +280,22 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 13),
           child: Row(children: [
-            Icon(icon, size: 18, color: AppColors.muted),
+            Icon(icon, size: 18, color: context.palette.muted),
             const SizedBox(width: AppSpace.md),
-            Text(label, style: AppText.callout),
+            Text(label, style: context.type.callout),
             const SizedBox(width: AppSpace.md),
             Expanded(
               child: Text(value,
                   textAlign: TextAlign.right,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.callout.copyWith(
-                    color: accent ? AppColors.green : AppColors.muted,
+                  style: context.type.callout.copyWith(
+                    color: accent ? context.palette.green : context.palette.muted,
                     fontFeatures: AppText.tab,
                   )),
             ),
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.faint),
+            Icon(Icons.chevron_right_rounded, size: 18, color: context.palette.faint),
           ]),
         ),
       );
@@ -305,11 +305,11 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: AppText.callout),
-              if (sub != null) Text(sub, style: AppText.caption),
+              Text(label, style: context.type.callout),
+              if (sub != null) Text(sub, style: context.type.caption),
             ]),
           ),
-          Switch.adaptive(value: value, activeTrackColor: AppColors.green, onChanged: _busy ? null : on),
+          Switch.adaptive(value: value, activeTrackColor: context.palette.green, onChanged: _busy ? null : on),
         ]),
       );
 
@@ -328,22 +328,22 @@ class _SearchScreenState extends State<SearchScreen> {
                 height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: f.sources.contains(s) ? fade(AppColors.green, .14) : AppColors.card,
+                  color: f.sources.contains(s) ? fade(context.palette.green, .14) : context.palette.card,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                      color: f.sources.contains(s) ? fade(AppColors.green, .6) : AppColors.border, width: .8),
+                      color: f.sources.contains(s) ? fade(context.palette.green, .6) : context.palette.border, width: .8),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(
                     f.sources.contains(s) ? Icons.check_circle_rounded : Icons.circle_outlined,
                     size: 16,
-                    color: f.sources.contains(s) ? AppColors.green : AppColors.faint,
+                    color: f.sources.contains(s) ? context.palette.green : context.palette.faint,
                   ),
                   const SizedBox(width: 6),
                   Text(s.label,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: f.sources.contains(s) ? AppColors.text : AppColors.muted,
+                        color: f.sources.contains(s) ? context.palette.text : context.palette.muted,
                       )),
                 ]),
               ),
@@ -358,7 +358,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final f = _f;
     final pad = MediaQuery.paddingOf(context);
     if (f == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const PageSkeleton();
     }
     return Scaffold(
       body: GestureDetector(
@@ -372,10 +372,10 @@ class _SearchScreenState extends State<SearchScreen> {
               Row(children: [
                 const BrandMark(size: 30),
                 const SizedBox(width: 10),
-                const Expanded(child: Text('Telefon Flip', style: AppText.title)),
+                Expanded(child: Text('Telefon Flip', style: context.type.title)),
               ]),
               const SizedBox(height: 4),
-              const Text('tap.az və lalafo-da bazardan ucuz iPhone-lar', style: AppText.footnote),
+              Text('tap.az və lalafo-da bazardan ucuz iPhone-lar', style: context.type.footnote),
               const SizedBox(height: AppSpace.lg),
               ListenableBuilder(
                 listenable: Listenable.merge([Favorites.instance, RecentPhones.instance, phoneCompare]),
@@ -480,10 +480,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: Glass(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     child: Row(children: [
-                      const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                      const LoadingMark(),
                       const SizedBox(width: AppSpace.md),
                       Expanded(
-                        child: Text(_progress, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.footnote),
+                        child: Text(_progress, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.footnote),
                       ),
                     ]),
                   ),

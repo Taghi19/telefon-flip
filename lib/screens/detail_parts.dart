@@ -22,14 +22,14 @@ class TabHeader extends StatelessWidget {
           Container(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(8.4)),
-            child: Icon(icon, size: 19, color: AppColors.onGreen),
+            decoration: BoxDecoration(color: context.palette.green, borderRadius: BorderRadius.circular(8.4)),
+            child: Icon(icon, size: 19, color: context.palette.onGreen),
           ),
           const SizedBox(width: 10),
-          Expanded(child: Text(title, style: AppText.title)),
+          Expanded(child: Text(title, style: context.type.title)),
         ]),
         const SizedBox(height: 4),
-        Text(subtitle, style: AppText.footnote),
+        Text(subtitle, style: context.type.footnote),
       ]);
 }
 
@@ -63,19 +63,19 @@ class FilterRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         onTap: enabled ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 15),
           child: Row(children: [
-            Icon(icon, size: 18, color: AppColors.muted),
+            Icon(icon, size: 18, color: context.palette.muted),
             const SizedBox(width: AppSpace.md),
-            Text(label, style: AppText.callout),
+            Text(label, style: context.type.callout),
             const SizedBox(width: AppSpace.md),
             Expanded(
               child: Text(value,
                   textAlign: TextAlign.right,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.callout.copyWith(
-                    color: accent ? AppColors.green : AppColors.muted,
+                  style: context.type.callout.copyWith(
+                    color: accent ? context.palette.green : context.palette.muted,
                     fontFeatures: AppText.tab,
                   )),
             ),
@@ -90,11 +90,11 @@ class FilterRow extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     onClear!();
                   },
-                  child: const Icon(Icons.cancel_rounded, size: 18, color: AppColors.faint),
+                  child: Icon(Icons.cancel_rounded, size: 18, color: context.palette.faint),
                 ),
               )
             else
-              const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.faint),
+              Icon(Icons.chevron_right_rounded, size: 18, color: context.palette.faint),
           ]),
         ),
       );
@@ -121,11 +121,11 @@ class FilterSwitchRow extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: AppText.callout),
-              if (sub != null) Text(sub!, style: AppText.caption),
+              Text(label, style: context.type.callout),
+              if (sub != null) Text(sub!, style: context.type.caption),
             ]),
           ),
-          Switch.adaptive(value: value, activeTrackColor: AppColors.green, onChanged: enabled ? onChanged : null),
+          Switch.adaptive(value: value, activeTrackColor: context.palette.green, onChanged: enabled ? onChanged : null),
         ]),
       );
 }
@@ -142,13 +142,13 @@ Future<void> showFilterSheet(
       isScrollControlled: true,
       useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
+        builder: (ctx, setSheet) => SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
               AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg + MediaQuery.viewInsetsOf(ctx).bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const _SheetHandle(),
             Row(children: [
-              Expanded(child: Text(title, style: AppText.headline)),
+              Expanded(child: Text(title, style: context.type.headline)),
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hazır')),
             ]),
             const SizedBox(height: AppSpace.sm),
@@ -168,11 +168,11 @@ Future<T?> showChoiceSheet<T>(
     showModalBottomSheet<T>(
       context: context,
       useSafeArea: true,
-      builder: (ctx) => Padding(
+      builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const _SheetHandle(),
-          Text(title, style: AppText.headline),
+          Text(title, style: context.type.headline),
           const SizedBox(height: AppSpace.md),
           Glass(
             padding: EdgeInsets.zero,
@@ -180,9 +180,9 @@ Future<T?> showChoiceSheet<T>(
               for (var i = 0; i < options.length; i++) ...[
                 if (i > 0) const Divider(indent: AppSpace.lg),
                 ListTile(
-                  title: Text(options[i].$2, style: AppText.callout),
+                  title: Text(options[i].$2, style: context.type.callout),
                   trailing: options[i].$1 == selected
-                      ? const Icon(Icons.check_rounded, color: AppColors.green, size: 20)
+                      ? Icon(Icons.check_rounded, color: context.palette.green, size: 20)
                       : null,
                   onTap: () => Navigator.pop(ctx, options[i].$1),
                 ),
@@ -202,7 +202,7 @@ class _SheetHandle extends StatelessWidget {
           width: 36,
           height: 4,
           margin: const EdgeInsets.only(bottom: AppSpace.md),
-          decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+          decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
         ),
       );
 }
@@ -273,10 +273,10 @@ class SearchBarButton extends StatelessWidget {
             child: Glass(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(children: [
-                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                const LoadingMark(),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
-                  child: Text(progress, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.footnote),
+                  child: Text(progress, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.footnote),
                 ),
               ]),
             ),
@@ -304,21 +304,21 @@ class SegmentRow<T> extends StatelessWidget {
                 onChanged(options[i].$1);
               },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                height: 40,
+                duration: AppMotion.of(context, AppMotion.toggle),
+                constraints: const BoxConstraints(minHeight: AppSize.tap),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: options[i].$1 == selected ? fade(AppColors.green, .14) : AppColors.card,
+                  color: options[i].$1 == selected ? fade(context.palette.green, .14) : context.palette.card,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                    color: options[i].$1 == selected ? fade(AppColors.green, .6) : AppColors.border,
+                    color: options[i].$1 == selected ? fade(context.palette.green, .6) : context.palette.border,
                     width: .8,
                   ),
                 ),
                 child: Text(options[i].$2,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: options[i].$1 == selected ? AppColors.text : AppColors.muted,
+                      color: options[i].$1 == selected ? context.palette.text : context.palette.muted,
                     )),
               ),
             ),
@@ -345,10 +345,10 @@ class ResultsHeader extends StatelessWidget {
           if (trailing != null) trailing!,
         ]),
         const SizedBox(height: AppSpace.md),
-        Text(title, style: AppText.largeTitle.copyWith(fontFeatures: AppText.tab)),
+        Text(title, style: context.type.largeTitle.copyWith(fontFeatures: AppText.tab)),
         if (subtitle != null && subtitle!.isNotEmpty) ...[
           const SizedBox(height: 2),
-          Text(subtitle!, style: AppText.footnote),
+          Text(subtitle!, style: context.type.footnote),
         ],
         for (final e in errors)
           Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: ErrorState(message: e)),
@@ -369,8 +369,8 @@ class SortControl extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: AppText.caption.copyWith(color: AppColors.green)),
-            const Icon(Icons.unfold_more_rounded, size: 16, color: AppColors.green),
+            Text(label, style: context.type.caption.copyWith(color: context.palette.green)),
+            Icon(Icons.unfold_more_rounded, size: 16, color: context.palette.green),
           ]),
         ),
       );
@@ -383,7 +383,7 @@ class ChipStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 38,
+        height: context.largeType ? AppSize.action * 1.5 : AppSize.action,
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
@@ -457,9 +457,9 @@ class _DetailGalleryState extends State<DetailGallery> {
       child: Stack(children: [
         Positioned.fill(
           child: ColoredBox(
-            color: AppColors.bg2,
+            color: context.palette.bg2,
             child: photos.isEmpty
-                ? const Center(child: Icon(Icons.image_outlined, color: AppColors.faint, size: 32))
+                ? Center(child: Icon(Icons.image_outlined, color: context.palette.faint, size: 32))
                 : PageView.builder(
                     itemCount: photos.length,
                     onPageChanged: (i) => setState(() => _page = i),
@@ -490,15 +490,15 @@ class _DetailGalleryState extends State<DetailGallery> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
-                color: fade(AppColors.bg1, .75),
+                color: fade(context.palette.bg1, .75),
                 borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
               child: Text('${_page + 1}/${photos.length}',
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text, fontFeatures: AppText.tab)),
+                  style: TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600, color: context.palette.text, fontFeatures: AppText.tab)),
             ),
           ),
-        if (widget.loading) const Center(child: CircularProgressIndicator()),
+        if (widget.loading) const LoadingRows(count: 2),
       ]),
     );
   }
@@ -518,14 +518,14 @@ class SquareIconButton extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            width: 38,
-            height: 38,
+            width: AppSize.tap,
+            height: AppSize.tap,
             decoration: BoxDecoration(
-              color: fade(AppColors.bg1, .72),
+              color: fade(context.palette.bg1, .72),
               borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: AppColors.border, width: .8),
+              border: Border.all(color: context.palette.border, width: .8),
             ),
-            child: Icon(icon, size: 19, color: AppColors.text),
+            child: Icon(icon, size: 19, color: context.palette.text),
           ),
         ),
       );
@@ -536,9 +536,9 @@ void openPhotoViewer(BuildContext context, List<String> photos, int index) {
   if (photos.isEmpty) return;
   Navigator.of(context).push(PageRouteBuilder(
     opaque: false,
-    barrierColor: Colors.black,
+    barrierColor: AppColors.photo,
     pageBuilder: (ctx, __, ___) => Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.photo,
       body: Stack(children: [
         PageView(
           controller: PageController(initialPage: index),
@@ -573,9 +573,9 @@ class DetailBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.bg2,
-          border: Border(top: BorderSide(color: AppColors.border, width: .5)),
+        decoration: BoxDecoration(
+          color: context.palette.bg2,
+          border: Border(top: BorderSide(color: context.palette.border, width: .5)),
         ),
         child: SafeArea(
           top: false,
@@ -605,19 +605,19 @@ class DetailBottomBar extends StatelessWidget {
                         height: 52,
                         padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                         decoration: BoxDecoration(
-                          color: AppColors.card,
+                          color: context.palette.card,
                           borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: saved ? fade(AppColors.green, .5) : AppColors.border),
+                          border: Border.all(color: saved ? fade(context.palette.green, .5) : context.palette.border),
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                              size: 20, color: saved ? AppColors.green : AppColors.text),
+                              size: 20, color: saved ? context.palette.green : context.palette.text),
                           const SizedBox(width: 6),
                           Text(saved ? 'Saxlanılıb' : 'Saxla',
                               style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 15,
-                                  color: saved ? AppColors.green : AppColors.text)),
+                                  color: saved ? context.palette.green : context.palette.text)),
                         ]),
                       ),
                     ),
@@ -653,9 +653,9 @@ class QuickVerdictCard extends StatelessWidget {
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: AppText.headline.copyWith(color: color == AppColors.muted ? AppColors.text : color)),
+              Text(label, style: context.type.headline.copyWith(color: color == context.palette.muted ? context.palette.text : color)),
               const SizedBox(height: 2),
-              Text(reason, style: AppText.footnote),
+              Text(reason, style: context.type.footnote),
             ]),
           ),
         ]),
@@ -692,12 +692,12 @@ class InfoRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 128, child: Text(label, style: AppText.callout.copyWith(color: AppColors.muted))),
+          SizedBox(width: 128, child: Text(label, style: context.type.callout.copyWith(color: context.palette.muted))),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Text(value,
                 textAlign: TextAlign.right,
-                style: AppText.callout.copyWith(color: color ?? AppColors.text, fontWeight: FontWeight.w500)),
+                style: context.type.callout.copyWith(color: color ?? context.palette.text, fontWeight: FontWeight.w500)),
           ),
         ]),
       );
@@ -735,9 +735,9 @@ class FlagRow extends StatelessWidget {
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Text(text,
-                style: AppText.callout.copyWith(
-                  color: color == AppColors.muted ? AppColors.muted : AppColors.text,
-                  fontWeight: color == AppColors.red ? FontWeight.w600 : FontWeight.w400,
+                style: context.type.callout.copyWith(
+                  color: color == context.palette.muted ? context.palette.muted : context.palette.text,
+                  fontWeight: color == context.palette.red ? FontWeight.w600 : FontWeight.w400,
                 )),
           ),
         ]),
@@ -752,7 +752,7 @@ class TextCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Glass(
-        child: SelectableText(text, style: AppText.body.copyWith(color: muted ? AppColors.muted : AppColors.text)),
+        child: SelectableText(text, style: context.type.body.copyWith(color: muted ? context.palette.muted : context.palette.text)),
       );
 }
 
@@ -767,11 +767,11 @@ class AiHeader extends StatelessWidget {
         Container(
           width: 28,
           height: 28,
-          decoration: BoxDecoration(color: fade(AppColors.green, .14), borderRadius: BorderRadius.circular(8)),
-          child: const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.green),
+          decoration: BoxDecoration(color: fade(context.palette.green, .14), borderRadius: BorderRadius.circular(8)),
+          child: Icon(Icons.auto_awesome_rounded, size: 16, color: context.palette.green),
         ),
         const SizedBox(width: AppSpace.sm + 2),
-        const Expanded(child: Text('AI məsləhəti', style: AppText.headline)),
+        Expanded(child: Text('AI məsləhəti', style: context.type.headline)),
         if (trailing != null) trailing!,
       ]);
 }
@@ -785,18 +785,18 @@ class AiPromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Glass(
-        color: AppColors.bg2,
-        borderColor: fade(AppColors.green, .3),
+        color: context.palette.bg2,
+        borderColor: fade(context.palette.green, .3),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const AiHeader(),
           const SizedBox(height: AppSpace.sm),
-          Text(description, style: AppText.footnote),
+          Text(description, style: context.type.footnote),
           if (error != null) ...[
             const SizedBox(height: AppSpace.md),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(Icons.error_outline_rounded, size: 16, color: AppColors.red),
+              Icon(Icons.error_outline_rounded, size: 16, color: context.palette.red),
               const SizedBox(width: AppSpace.sm),
-              Expanded(child: Text(error!, style: AppText.footnote.copyWith(color: AppColors.red))),
+              Expanded(child: Text(error!, style: context.type.footnote.copyWith(color: context.palette.red))),
             ]),
           ],
           const SizedBox(height: AppSpace.md),
@@ -821,12 +821,23 @@ class AiLoadingCard extends StatefulWidget {
 
 class _AiLoadingCardState extends State<AiLoadingCard> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   @override
   void dispose() {
     _c.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.stop();
+      _c.value = 1;
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
   }
 
   Widget _bar(double w, [double h = 12]) => FractionallySizedBox(
@@ -835,18 +846,17 @@ class _AiLoadingCardState extends State<AiLoadingCard> with SingleTickerProvider
         child: Container(
           height: h,
           margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(color: AppColors.cardHi, borderRadius: BorderRadius.circular(AppRadius.xs)),
+          decoration: BoxDecoration(color: context.palette.cardHi, borderRadius: BorderRadius.circular(AppRadius.xs)),
         ),
       );
 
   @override
   Widget build(BuildContext context) => Glass(
-        color: AppColors.bg2,
-        borderColor: fade(AppColors.green, .3),
+        color: context.palette.bg2,
+        borderColor: fade(context.palette.green, .3),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const AiHeader(
-            trailing: SizedBox(
-                width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.green)),
+          AiHeader(
+            trailing: const LoadingMark(),
           ),
           const SizedBox(height: AppSpace.md),
           FadeTransition(
@@ -858,7 +868,7 @@ class _AiLoadingCardState extends State<AiLoadingCard> with SingleTickerProvider
               _bar(.6),
             ]),
           ),
-          Text(widget.text, style: AppText.caption),
+          Text(widget.text, style: context.type.caption),
         ]),
       );
 }

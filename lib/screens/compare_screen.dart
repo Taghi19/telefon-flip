@@ -61,15 +61,15 @@ class _CompareTable extends StatelessWidget {
             Expanded(
               child: GradientText(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
             ),
-            if (loading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            if (loading) const LoadingMark(),
           ]),
           const SizedBox(height: 16),
           if (columns.length < 2)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 30),
               child: Text(
                 'Müqayisə üçün ən az 2 elan seç.\nElanın səhifəsində ⇄ düyməsinə toxun.',
-                style: TextStyle(color: AppColors.muted, height: 1.4),
+                style: TextStyle(color: context.palette.muted, height: 1.4),
               ),
             ),
           if (columns.isNotEmpty)
@@ -105,8 +105,8 @@ class _CompareTable extends StatelessWidget {
                                   },
                                   child: Container(
                                     padding: const EdgeInsets.all(3),
-                                    decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                                    child: const Icon(Icons.close_rounded, size: 16, color: Colors.white),
+                                    decoration: const BoxDecoration(color: AppColors.scrim, shape: BoxShape.circle),
+                                    child: const Icon(Icons.close_rounded, size: 16, color: AppColors.onPhoto),
                                   ),
                                 ),
                               ),
@@ -121,31 +121,31 @@ class _CompareTable extends StatelessWidget {
                       ),
                   ]),
                   const SizedBox(height: 8),
-                  for (var r = 0; r < rows.length; r++) _row(rows[r], r.isEven),
+                  for (var r = 0; r < rows.length; r++) _row(context, rows[r], r.isEven),
                 ]),
               ),
             ),
           if (columns.length >= 2)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 10),
-              child: Text('Yaşıl — həmin sətirdə ən yaxşısı', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              child: Text('Yaşıl — həmin sətirdə ən yaxşısı', style: TextStyle(color: context.palette.muted, fontSize: 12)),
             ),
         ],
       ),
     );
   }
 
-  Widget _row(CompareRow row, bool shaded) {
+  Widget _row(BuildContext context, CompareRow row, bool shaded) {
     final best = row.bestIndex;
     return Container(
-      color: shaded ? fade(Colors.white, .04) : null,
+      color: shaded ? fade(context.palette.text, .04) : null,
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
           width: _labelW,
           child: Padding(
             padding: const EdgeInsets.only(left: 4, right: 6),
-            child: Text(row.label, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            child: Text(row.label, style: TextStyle(color: context.palette.muted, fontSize: 12.5)),
           ),
         ),
         for (var i = 0; i < row.cells.length; i++)
@@ -158,7 +158,7 @@ class _CompareTable extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: best == i ? FontWeight.w800 : FontWeight.w500,
-                  color: best == i ? AppColors.green : AppColors.text,
+                  color: best == i ? context.palette.green : context.palette.text,
                 ),
               ),
             ),
@@ -319,7 +319,7 @@ class CompareToggle<T> extends StatelessWidget {
                   content: Text('Müqayisədə ${list.count} elan'),
                   action: SnackBarAction(
                     label: 'Müqayisə et',
-                    textColor: AppColors.cyan,
+                    textColor: context.palette.cyan,
                     onPressed: () => Navigator.of(context).push(fadeScaleRoute(screen())),
                   ),
                 ));
@@ -334,8 +334,8 @@ class CompareToggle<T> extends StatelessWidget {
               blur: true,
               radius: 16,
               padding: const EdgeInsets.all(10),
-              borderColor: on ? fade(AppColors.cyan, .8) : null,
-              child: Icon(Icons.compare_arrows_rounded, size: 20, color: on ? AppColors.cyan : AppColors.text),
+              borderColor: on ? fade(context.palette.cyan, .8) : null,
+              child: Icon(Icons.compare_arrows_rounded, size: 20, color: on ? context.palette.cyan : context.palette.text),
             ),
           );
         },

@@ -195,9 +195,9 @@ class _AvtoScreenState extends State<AvtoScreen> {
       context,
       'Bazardan ucuzluq',
       (ss) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(f.minDiscount == 0 ? 'Hamısı' : '≥ ${f.minDiscount}%', style: AppText.priceL),
+        Text(f.minDiscount == 0 ? 'Hamısı' : '≥ ${f.minDiscount}%', style: context.type.priceL),
         const SizedBox(height: 4),
-        const Text('Elan bazar ortasından ən azı bu qədər ucuz olmalıdır.', style: AppText.footnote),
+        Text('Elan bazar ortasından ən azı bu qədər ucuz olmalıdır.', style: context.type.footnote),
         Slider(
           value: f.minDiscount.toDouble(),
           min: 0,
@@ -221,7 +221,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
       (ss) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         chipWrap<int>(const [3, 5, 10, 20], (p) => f.pages == p, (p) => '~${p * 30} elan', (p) => ss(() => f.pages = p)),
         const SizedBox(height: AppSpace.md),
-        const Text('Çox elan — daha dəqiq bazar ortası, amma axtarış uzun çəkir.', style: AppText.caption),
+        Text('Çox elan — daha dəqiq bazar ortası, amma axtarış uzun çəkir.', style: context.type.caption),
       ]),
       onClosed: _refresh,
     );
@@ -233,7 +233,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
   Widget build(BuildContext context) {
     final f = _f;
     final pad = MediaQuery.paddingOf(context);
-    if (f == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (f == null) return const PageSkeleton();
     final on = !_busy;
     return Scaffold(
       body: GestureDetector(
@@ -470,13 +470,13 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
             width: 36,
             height: 4,
             margin: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.md),
-            decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.sm, AppSpace.sm),
           child: Row(children: [
-            Expanded(child: Text(widget.title, style: AppText.headline)),
+            Expanded(child: Text(widget.title, style: context.type.headline)),
             if (multi != null) TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hazır')),
           ]),
         ),
@@ -498,17 +498,17 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
               final it = items[i];
               if (multi == null) {
                 return ListTile(
-                  title: Text(widget.label(it), style: AppText.callout),
-                  trailing: const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.faint),
+                  title: Text(widget.label(it), style: context.type.callout),
+                  trailing: Icon(Icons.chevron_right_rounded, size: 18, color: context.palette.faint),
                   onTap: () => Navigator.pop(context, it),
                 );
               }
               final id = widget.idOf!(it);
               return CheckboxListTile(
                 value: multi.contains(id),
-                activeColor: AppColors.green,
-                checkColor: AppColors.onGreen,
-                title: Text(widget.label(it), style: AppText.callout),
+                activeColor: context.palette.green,
+                checkColor: context.palette.onGreen,
+                title: Text(widget.label(it), style: context.type.callout),
                 onChanged: (v) => setState(() => v == true ? multi.add(id) : multi.remove(id)),
               );
             },
@@ -661,7 +661,7 @@ class CarListScreen extends StatelessWidget {
                   l: l,
                   extra: drop == null
                       ? null
-                      : Pill('Saxlayandan bəri −${fmtNum(drop)} ₼', color: AppColors.green, icon: Icons.south_rounded),
+                      : Pill('Saxlayandan bəri −${fmtNum(drop)} ₼', color: context.palette.green, icon: Icons.south_rounded),
                 ),
               );
             },
@@ -684,10 +684,10 @@ class CarCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = l.discount;
     final flags = <Widget>[
-      if (l.isNew) const Pill('yeni', color: AppColors.green),
-      if (l.priceDrop != null) Pill('−${fmtNum(l.priceDrop!)} ₼ endirim', color: AppColors.green, icon: Icons.south_rounded),
-      for (final r in l.redFlags) Pill(r, color: AppColors.red),
-      for (final w in l.warnings) Pill(w, color: AppColors.orange),
+      if (l.isNew) Pill('yeni', color: context.palette.green),
+      if (l.priceDrop != null) Pill('−${fmtNum(l.priceDrop!)} ₼ endirim', color: context.palette.green, icon: Icons.south_rounded),
+      for (final r in l.redFlags) Pill(r, color: context.palette.red),
+      for (final w in l.warnings) Pill(w, color: context.palette.orange),
     ];
     final meta = [if (l.city.isNotEmpty) l.city, if (l.dateText.isNotEmpty) l.dateText, if (l.isSalon) 'salon'];
     return GestureDetector(
@@ -699,7 +699,7 @@ class CarCard extends StatelessWidget {
         onTap: () => Navigator.of(context).push(fadeScaleRoute(AvtoDetailScreen(listing: l))),
         child: Glass(
           padding: const EdgeInsets.all(AppSpace.md),
-          borderColor: l.redFlags.isNotEmpty ? fade(AppColors.red, .35) : null,
+          borderColor: l.redFlags.isNotEmpty ? fade(context.palette.red, .35) : null,
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -722,29 +722,29 @@ class CarCard extends StatelessWidget {
                   ),
                 ]),
                 if (l.subtitle.isNotEmpty)
-                  Text(l.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
+                  Text(l.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.caption),
                 const SizedBox(height: 4),
                 Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  Text('${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼', style: AppText.priceM),
+                  Text('${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼', style: context.type.priceM),
                   const SizedBox(width: AppSpace.sm),
                   if (l.median != null)
                     Flexible(
                       child: Text('bazar ~${fmtNum(l.median!.round())} ₼',
-                          overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
+                          overflow: TextOverflow.ellipsis, style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
                     ),
                   const Spacer(),
                   if (d != null) DiscountBadge(d),
                 ]),
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
+                  Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.caption),
                 ],
                 if (flags.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Wrap(spacing: 4, runSpacing: 4, children: [
                       ...flags.take(2),
-                      if (flags.length > 2) Pill('+${flags.length - 2}', color: AppColors.muted),
+                      if (flags.length > 2) Pill('+${flags.length - 2}', color: context.palette.muted),
                     ]),
                   ),
                 if (extra != null) Padding(padding: const EdgeInsets.only(top: 6), child: extra!),

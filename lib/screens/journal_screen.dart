@@ -122,7 +122,7 @@ class _JournalScreenState extends State<JournalScreen> {
               if (icon != null) ...[Icon(icon, size: 14, color: c), const SizedBox(width: 4)],
               Flexible(
                 child: Text(label,
-                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                    overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: context.palette.muted)),
               ),
             ]),
             const SizedBox(height: 4),
@@ -158,10 +158,10 @@ class _JournalScreenState extends State<JournalScreen> {
                 FadeSlideIn(
                   delay: const Duration(milliseconds: 60),
                   child: Row(children: [
-                    _stat('Bu ay qazanc', _m(month), month >= 0 ? AppColors.green : AppColors.red,
+                    _stat('Bu ay qazanc', _m(month), month >= 0 ? context.palette.green : context.palette.red,
                         icon: Icons.calendar_month_rounded),
                     const SizedBox(width: 10),
-                    _stat('Ümumi qazanc', _m(j.totalProfit), j.totalProfit >= 0 ? AppColors.green : AppColors.red,
+                    _stat('Ümumi qazanc', _m(j.totalProfit), j.totalProfit >= 0 ? context.palette.green : context.palette.red,
                         icon: Icons.savings_rounded),
                   ]),
                 ),
@@ -169,12 +169,12 @@ class _JournalScreenState extends State<JournalScreen> {
                 FadeSlideIn(
                   delay: const Duration(milliseconds: 120),
                   child: Row(children: [
-                    _stat('ROI', '${j.roiPct.toStringAsFixed(0)}%', AppColors.cyan, icon: Icons.trending_up_rounded),
+                    _stat('ROI', '${j.roiPct.toStringAsFixed(0)}%', context.palette.cyan, icon: Icons.trending_up_rounded),
                     const SizedBox(width: 10),
-                    _stat('Anbarda (${j.inStock.length})', _m(j.stockValue), AppColors.orange,
+                    _stat('Anbarda (${j.inStock.length})', _m(j.stockValue), context.palette.orange,
                         icon: Icons.inventory_2_rounded),
                     const SizedBox(width: 10),
-                    _stat('Orta satış', '${j.avgDays.toStringAsFixed(0)} gün', AppColors.violet,
+                    _stat('Orta satış', '${j.avgDays.toStringAsFixed(0)} gün', context.palette.violet,
                         icon: Icons.timer_rounded),
                   ]),
                 ),
@@ -197,7 +197,7 @@ class _JournalScreenState extends State<JournalScreen> {
                     child: Text(
                       _showSold ? 'Hələ satış yoxdur.' : 'Anbar boşdur. Aşağıdakı düymə ilə alış əlavə et.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: context.palette.muted),
                     ),
                   ),
                 for (var i = 0; i < list.length; i++)
@@ -213,9 +213,9 @@ class _JournalScreenState extends State<JournalScreen> {
                           padding: const EdgeInsets.only(right: 24),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(22),
-                            gradient: LinearGradient(colors: [fade(AppColors.red, 0), fade(AppColors.red, .7)]),
+                            gradient: LinearGradient(colors: [fade(context.palette.red, 0), fade(context.palette.red, .7)]),
                           ),
-                          child: const Icon(Icons.delete_rounded, color: Colors.white),
+                          child: const Icon(Icons.delete_rounded, color: AppColors.onPhoto),
                         ),
                         onDismissed: (_) {
                           final d = list[i];
@@ -225,7 +225,7 @@ class _JournalScreenState extends State<JournalScreen> {
                             ..showSnackBar(SnackBar(
                               content: const Text('Silindi'),
                               action: SnackBarAction(
-                                  label: 'Geri qaytar', textColor: AppColors.cyan, onPressed: () => j.upsert(d)),
+                                  label: 'Geri qaytar', textColor: context.palette.cyan, onPressed: () => j.upsert(d)),
                             ));
                         },
                         child: _DealCard(d: list[i]),
@@ -258,7 +258,7 @@ class _DealCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = d.profit;
-    final c = p == null ? AppColors.orange : (p >= 0 ? AppColors.green : AppColors.red);
+    final c = p == null ? context.palette.orange : (p >= 0 ? context.palette.green : context.palette.red);
     return Tilt3D(
       onTap: () => openDealSheet(context, deal: d),
       child: Glass(
@@ -272,7 +272,7 @@ class _DealCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               gradient: LinearGradient(colors: [fade(c, .9), fade(c, .5)]),
             ),
-            child: Icon(p == null ? Icons.inventory_2_rounded : Icons.check_rounded, color: Colors.white),
+            child: Icon(p == null ? Icons.inventory_2_rounded : Icons.check_rounded, color: AppColors.onPhoto),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -283,7 +283,7 @@ class _DealCard extends StatelessWidget {
                 'Maya ${_m(d.totalCost)}'
                 '${d.sold ? ' · satış ${_m(d.sellAzn!)}' : ''} · ${d.daysHeld} gün'
                 '${d.note.isEmpty ? '' : '\n${d.note}'}',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                style: TextStyle(color: context.palette.muted, fontSize: 12),
               ),
             ]),
           ),
@@ -292,7 +292,7 @@ class _DealCard extends StatelessWidget {
           else
             GestureDetector(
               onTap: () => openDealSheet(context, deal: d),
-              child: const Pill('Satdım', color: AppColors.green, icon: Icons.sell_rounded),
+              child: Pill('Satdım', color: context.palette.green, icon: Icons.sell_rounded),
             ),
         ]),
       ),

@@ -88,12 +88,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _rowTitle(IconData icon, String title, {String? sub, Widget? trailing}) => Padding(
         padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.md, AppSpace.md),
         child: Row(children: [
-          Icon(icon, size: 20, color: AppColors.muted),
+          Icon(icon, size: 20, color: context.palette.muted),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: AppText.callout),
-              if (sub != null) ...[const SizedBox(height: 2), Text(sub, style: AppText.caption)],
+              Text(title, style: context.type.callout),
+              if (sub != null) ...[const SizedBox(height: 2), Text(sub, style: context.type.caption)],
             ]),
           ),
           if (trailing != null) trailing,
@@ -110,7 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 40),
           children: [
-            const Text('Ayarlar', style: AppText.largeTitle),
+            Text('Ayarlar', style: context.type.largeTitle),
 
             // ── Təhlükəsizlik ──
             SettingsGroup(
@@ -123,7 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   sub: _lockAvailable ? null : 'Telefonda Face ID / kod qurulmayıb',
                   trailing: Switch.adaptive(
                     value: _lock,
-                    activeTrackColor: AppColors.green,
+                    activeTrackColor: context.palette.green,
                     onChanged: _lockAvailable ? _toggleLock : null,
                   ),
                 ),
@@ -143,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Claude API',
                   sub: _hasKey ? 'Açar təhlükəsiz yaddaşdadır' : 'Açarı console.anthropic.com → API Keys-dən al',
                   trailing: Pill(_hasKey ? 'aktiv' : 'açar yoxdur',
-                      color: _hasKey ? AppColors.green : AppColors.orange),
+                      color: _hasKey ? context.palette.green : context.palette.orange),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
@@ -182,7 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Axtarış dərinliyi',
                   sub: 'Hər saytdan $_pages səhifə',
                   trailing: Text('~${_pages * 50} elan',
-                      style: AppText.callout.copyWith(color: AppColors.muted, fontFeatures: AppText.tab)),
+                      style: context.type.callout.copyWith(color: context.palette.muted, fontFeatures: AppText.tab)),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
@@ -210,7 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _rowTitle(Icons.info_outline_rounded, 'Versiya',
                     trailing: Text(kAppVersion,
-                        style: AppText.callout.copyWith(color: AppColors.muted, fontFeatures: AppText.tab))),
+                        style: context.type.callout.copyWith(color: context.palette.muted, fontFeatures: AppText.tab))),
               ],
             ),
           ],
@@ -243,46 +243,46 @@ class _BotStatusCard extends StatelessWidget {
           final Color c;
           final String state, hint;
           if (age == null) {
-            c = AppColors.faint;
+            c = context.palette.faint;
             state = 'Məlumat yoxdur';
             hint = mi.error ?? 'Bot hələ heç nə dərc etməyib';
           } else if (age <= const Duration(minutes: 35)) {
-            c = AppColors.green;
+            c = context.palette.green;
             state = 'İşləyir';
             hint = 'Hər 15 dəqiqədən bir yenilənir';
           } else if (age <= const Duration(hours: 2)) {
-            c = AppColors.orange;
+            c = context.palette.orange;
             state = 'Gecikir';
             hint = 'Server gec cavab verir — bir az gözlə';
           } else {
-            c = AppColors.red;
+            c = context.palette.red;
             state = 'Dayanıb';
             hint = 'Serverdə yoxla: systemctl status market-bot';
           }
           return Glass(
-            borderColor: age != null && age > const Duration(hours: 2) ? fade(AppColors.red, .35) : null,
+            borderColor: age != null && age > const Duration(hours: 2) ? fade(context.palette.red, .35) : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
                 const SizedBox(width: AppSpace.sm),
-                Text(state, style: AppText.headline.copyWith(color: age == null ? AppColors.muted : c)),
+                Text(state, style: context.type.headline.copyWith(color: age == null ? context.palette.muted : c)),
                 const Spacer(),
                 if (mi.loading)
-                  const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  const LoadingMark()
                 else
                   GestureDetector(
                     onTap: () {
                       HapticFeedback.selectionClick();
                       MarketIntel.instance.load(force: true);
                     },
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(4),
-                      child: Icon(Icons.refresh_rounded, size: 20, color: AppColors.muted),
+                      child: Icon(Icons.refresh_rounded, size: 20, color: context.palette.muted),
                     ),
                   ),
               ]),
               const SizedBox(height: 4),
-              Text(hint, style: AppText.footnote),
+              Text(hint, style: context.type.footnote),
               if (upd != null) ...[
                 const SizedBox(height: AppSpace.md),
                 const Divider(),

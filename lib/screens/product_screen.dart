@@ -132,10 +132,10 @@ class _ProductScreenState extends State<ProductScreen> {
                   width: 36,
                   height: 4,
                   margin: const EdgeInsets.only(bottom: AppSpace.md),
-                  decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
-              Text(title, style: AppText.headline),
+              Text(title, style: context.type.headline),
               const SizedBox(height: AppSpace.md),
               body(ctx, setSheet),
             ]),
@@ -208,8 +208,8 @@ class _ProductScreenState extends State<ProductScreen> {
             for (final s in _Sort.values) ...[
               if (s != _Sort.values.first) const Divider(indent: AppSpace.lg),
               ListTile(
-                title: Text(_sortNames[s]!, style: AppText.callout),
-                trailing: s == _sort ? const Icon(Icons.check_rounded, color: AppColors.green, size: 20) : null,
+                title: Text(_sortNames[s]!, style: context.type.callout),
+                trailing: s == _sort ? Icon(Icons.check_rounded, color: context.palette.green, size: 20) : null,
                 onTap: () {
                   Navigator.pop(ctx);
                   _toggle(() => _sort = s);
@@ -236,9 +236,9 @@ class _ProductScreenState extends State<ProductScreen> {
             _searchField(),
             if (_busy) ...[
               const SizedBox(height: 48),
-              const Center(child: CircularProgressIndicator()),
+              const LoadingRows(count: 2),
               const SizedBox(height: AppSpace.md),
-              Center(child: Text('"$_query" axtarılır...', style: AppText.footnote)),
+              Center(child: Text('"$_query" axtarılır...', style: context.type.footnote)),
             ] else if (!hasResults)
               ..._startView()
             else ...[
@@ -255,8 +255,8 @@ class _ProductScreenState extends State<ProductScreen> {
                 trailing: GestureDetector(
                   onTap: _sortSheet,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(_sortNames[_sort]!, style: AppText.caption.copyWith(color: AppColors.green)),
-                    const Icon(Icons.unfold_more_rounded, size: 16, color: AppColors.green),
+                    Text(_sortNames[_sort]!, style: context.type.caption.copyWith(color: context.palette.green)),
+                    Icon(Icons.unfold_more_rounded, size: 16, color: context.palette.green),
                   ]),
                 ),
               ),
@@ -294,7 +294,7 @@ class _ProductScreenState extends State<ProductScreen> {
             builder: (context, v, _) => v.text.isEmpty
                 ? const SizedBox.shrink()
                 : IconButton(
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 20, color: AppColors.green),
+                    icon: Icon(Icons.arrow_forward_rounded, size: 20, color: context.palette.green),
                     onPressed: _search,
                   ),
           ),
@@ -314,17 +314,17 @@ class _ProductScreenState extends State<ProductScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(AppSpace.lg, 12, AppSpace.sm, 12),
                     child: Row(children: [
-                      const Icon(Icons.history_rounded, size: 18, color: AppColors.muted),
+                      Icon(Icons.history_rounded, size: 18, color: context.palette.muted),
                       const SizedBox(width: AppSpace.md),
-                      Expanded(child: Text(_recent[i], style: AppText.callout)),
+                      Expanded(child: Text(_recent[i], style: context.type.callout)),
                       GestureDetector(
                         onTap: () async {
                           final r = await ProductSearch.removeRecent(_recent[i]);
                           if (mounted) setState(() => _recent = r);
                         },
-                        child: const Padding(
+                        child: Padding(
                           padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(Icons.close_rounded, size: 16, color: AppColors.faint),
+                          child: Icon(Icons.close_rounded, size: 16, color: context.palette.faint),
                         ),
                       ),
                     ]),
@@ -339,10 +339,10 @@ class _ProductScreenState extends State<ProductScreen> {
           for (final e in _examples) GlowChip(label: e, selected: false, onTap: () => _search(e)),
         ]),
         const SizedBox(height: AppSpace.xl),
-        const Text(
+        Text(
           'Yazdığın məhsulu hər iki saytda axtarır, bütün elanları göstərir və '
           'ortaq qiyməti hesablayır. Kənar qiymətlər, aksessuarlar və kopyalar hesaba alınmır.',
-          style: AppText.footnote,
+          style: context.type.footnote,
         ),
       ];
 
@@ -385,11 +385,11 @@ class _StatsCard extends StatelessWidget {
     final s = stats;
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(query, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.footnote),
+        Text(query, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.footnote),
         const SizedBox(height: 2),
-        Text('~${_p(s.median)}', style: AppText.priceXL),
+        Text('~${_p(s.median)}', style: context.type.priceXL),
         Text('orta hesab ${_p(s.mean)} · ${s.count} elan əsasında',
-            style: AppText.footnote.copyWith(fontFeatures: AppText.tab)),
+            style: context.type.footnote.copyWith(fontFeatures: AppText.tab)),
         const SizedBox(height: AppSpace.lg),
         _Histogram(stats: s),
         const SizedBox(height: AppSpace.md),
@@ -403,7 +403,7 @@ class _StatsCard extends StatelessWidget {
         if (s.excluded > 0) ...[
           const SizedBox(height: AppSpace.xs),
           Text('${s.excluded} elan kənar qiymət və ya kopya olduğu üçün hesaba alınmadı',
-              style: AppText.caption),
+              style: context.type.caption),
         ],
       ]),
     );
@@ -429,7 +429,7 @@ class _Histogram extends StatelessWidget {
                 child: Container(
                   height: h[i] == 0 ? 2 : 6 + 58 * h[i] / peak,
                   decoration: BoxDecoration(
-                    color: i == stats.medianBucket ? AppColors.green : AppColors.cardHi,
+                    color: i == stats.medianBucket ? context.palette.green : context.palette.cardHi,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
                   ),
                 ),
@@ -439,11 +439,11 @@ class _Histogram extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       Row(children: [
-        Text('${stats.histFrom.round()} ₼', style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
+        Text('${stats.histFrom.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
         const Spacer(),
-        Text('qiymət paylanması', style: AppText.caption.copyWith(color: AppColors.faint)),
+        Text('qiymət paylanması', style: context.type.caption.copyWith(color: context.palette.faint)),
         const Spacer(),
-        Text('${stats.histTo.round()} ₼', style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
+        Text('${stats.histTo.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
       ]),
     ]);
   }

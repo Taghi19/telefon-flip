@@ -118,8 +118,8 @@ class _BidScreenState extends State<BidScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Model əlavə et', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text('Ad tap.az-da axtarış sözü kimi işlədilir. Başlıqda bütün sözlər olmalıdır.',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text('Ad tap.az-da axtarış sözü kimi işlədilir. Başlıqda bütün sözlər olmalıdır.',
+                  style: TextStyle(fontSize: 12, color: context.palette.muted)),
               const SizedBox(height: 12),
               TextField(controller: nameC, decoration: const InputDecoration(labelText: 'Model (məs: Dyson V15)')),
               const SizedBox(height: 10),
@@ -213,11 +213,11 @@ class _BidScreenState extends State<BidScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Bid ayarları', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                   'Kargo: ABŞ standart tarif (≤1 kq pilləli, sonra 9.77\$/kq).\n'
                   'Limit təqvim ayı üzrədir — bütün bağlamaların cəmi. Gömrük yalnız limiti aşan hissədən '
                   'tutulur (kargo da dəyərə daxildir). Ay dəyişəndə "bəyan olunub" özü sıfırlanır.',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted)),
               const SizedBox(height: 12),
               for (var i = 0; i < fields.length; i++)
                 Padding(
@@ -255,7 +255,7 @@ class _BidScreenState extends State<BidScreen> {
     final used = s.usedThisMonth;
     final left = s.freeLeftUsd;
     final frac = s.dutyFreeUsd <= 0 ? 1.0 : (used / s.dutyFreeUsd).clamp(0.0, 1.0).toDouble();
-    final c = left <= 0 ? AppColors.red : (left < 100 ? AppColors.orange : AppColors.green);
+    final c = left <= 0 ? context.palette.red : (left < 100 ? context.palette.orange : context.palette.green);
     return GestureDetector(
       onTap: _editUsed,
       child: Glass(
@@ -275,9 +275,9 @@ class _BidScreenState extends State<BidScreen> {
               ),
             ),
             Text('\$${used.round()} / \$${s.dutyFreeUsd.round()}',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                style: TextStyle(color: context.palette.muted, fontSize: 12)),
             const SizedBox(width: 4),
-            const Icon(Icons.edit_rounded, size: 14, color: AppColors.muted),
+            Icon(Icons.edit_rounded, size: 14, color: context.palette.muted),
           ]),
           const SizedBox(height: 6),
           ClipRRect(
@@ -285,7 +285,7 @@ class _BidScreenState extends State<BidScreen> {
             child: LinearProgressIndicator(
               value: frac,
               minHeight: 5,
-              backgroundColor: fade(Colors.white, .08),
+              backgroundColor: fade(context.palette.text, .08),
               valueColor: AlwaysStoppedAnimation(c),
             ),
           ),
@@ -300,11 +300,11 @@ class _BidScreenState extends State<BidScreen> {
     final v = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.bg2,
+        backgroundColor: context.palette.bg2,
         title: const Text('Bu ay bəyan olunub'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Smart Customs-da bu ayın bağlamalarının cəmi (məhsul + kargo), \$',
-              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text('Smart Customs-da bu ayın bağlamalarının cəmi (məhsul + kargo), \$',
+              style: TextStyle(fontSize: 12, color: context.palette.muted)),
           const SizedBox(height: 8),
           TextField(
             controller: c,
@@ -335,10 +335,10 @@ class _BidScreenState extends State<BidScreen> {
     final bid = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.bg2,
+        backgroundColor: context.palette.bg2,
         title: Text(it.name.replaceAll(' ★', '')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Neçəyə qazandın? (bid, \$)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text('Neçəyə qazandın? (bid, \$)', style: TextStyle(fontSize: 12, color: context.palette.muted)),
           const SizedBox(height: 8),
           TextField(
             controller: c,
@@ -416,14 +416,14 @@ class _BidScreenState extends State<BidScreen> {
                     Expanded(
                       child: Text(
                         'Bakı qiymətləri: ${_age(store.lastRefresh)} · ${store.prices.length}/${catalog.length} model',
-                        style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                        style: TextStyle(color: context.palette.muted, fontSize: 12),
                       ),
                     ),
                     GestureDetector(
                       onTap: _refreshing ? null : _refreshAll,
                       child: Pill(
                         _refreshing ? 'Yenilənir $_progress' : 'Bazanı yenilə',
-                        color: AppColors.cyan,
+                        color: context.palette.cyan,
                         icon: Icons.refresh_rounded,
                       ),
                     ),
@@ -434,11 +434,11 @@ class _BidScreenState extends State<BidScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Glass(
-                        borderColor: fade(AppColors.orange, .5),
-                        child: const Text(
+                        borderColor: fade(context.palette.orange, .5),
+                        child: Text(
                           'Baza boşdur. Hərracdan ƏVVƏL bir dəfə "Bazanı yenilə" bas (1-2 dəq). '
                           'Sonra axtarış dərhal və internetsiz işləyəcək.',
-                          style: TextStyle(color: AppColors.orange),
+                          style: TextStyle(color: context.palette.orange),
                         ),
                       ),
                     ),
@@ -450,7 +450,7 @@ class _BidScreenState extends State<BidScreen> {
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                     decoration: InputDecoration(
                       hintText: '14 pro 256, mba m2... və ya eBay linki',
-                      prefixIcon: const Icon(Icons.bolt_rounded, color: AppColors.violet),
+                      prefixIcon: Icon(Icons.bolt_rounded, color: context.palette.violet),
                       suffixIcon: _q.text.isEmpty
                           ? null
                           : IconButton(
@@ -460,16 +460,16 @@ class _BidScreenState extends State<BidScreen> {
                     ),
                   ),
                   if (_linkBusy)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 8),
-                      child: Pill('eBay elanı oxunur...', color: AppColors.cyan, icon: Icons.link_rounded),
+                      child: Pill('eBay elanı oxunur...', color: context.palette.cyan, icon: Icons.link_rounded),
                     )
                   else if (_linkTitle != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text('eBay: $_linkTitle',
                           maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          style: TextStyle(color: context.palette.muted, fontSize: 12)),
                     ),
                   const SizedBox(height: 14),
                   if (results.isNotEmpty) _hero(results.first),
@@ -483,7 +483,7 @@ class _BidScreenState extends State<BidScreen> {
                   Center(
                     child: GestureDetector(
                       onTap: _addCustom,
-                      child: const Pill('Siyahıda yoxdur? Model əlavə et', color: AppColors.violet, icon: Icons.add_rounded),
+                      child: Pill('Siyahıda yoxdur? Model əlavə et', color: context.palette.violet, icon: Icons.add_rounded),
                     ),
                   ),
                 ],
@@ -497,22 +497,22 @@ class _BidScreenState extends State<BidScreen> {
     final s = store.settings;
     final busy = _busyOne.contains(it.id);
     return Glass(
-      glow: mp != null ? AppColors.green : null,
-      borderColor: mp != null ? fade(AppColors.green, .5) : null,
+      glow: mp != null ? context.palette.green : null,
+      borderColor: mp != null ? fade(context.palette.green, .5) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(it.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
           GestureDetector(
             onTap: busy ? null : () => _refreshOne(it),
             child: busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-                : const Icon(Icons.refresh_rounded, color: AppColors.muted),
+                ? const LoadingMark()
+                : Icon(Icons.refresh_rounded, color: context.palette.muted),
           ),
         ]),
         const SizedBox(height: 10),
         if (mp == null)
-          const Text('Bu model üçün qiymət yoxdur. Sağdakı ↻ ilə tap.az-dan çək (2-3 san).',
-              style: TextStyle(color: AppColors.orange))
+          Text('Bu model üçün qiymət yoxdur. Sağdakı ↻ ilə tap.az-dan çək (2-3 san).',
+              style: TextStyle(color: context.palette.orange))
         else ...[
           Builder(builder: (context) {
             final f = _factor;
@@ -521,7 +521,7 @@ class _BidScreenState extends State<BidScreen> {
             final speed = store.sellSpeed(it);
             final hist = store.history[it.id] ?? const [];
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('MAX BID', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
+              Text('MAX BID', style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
               TweenAnimationBuilder<double>(
                 key: ValueKey(it.id),
                 tween: Tween(begin: 0, end: r.maxBid),
@@ -529,12 +529,12 @@ class _BidScreenState extends State<BidScreen> {
                 curve: Curves.easeOutCubic,
                 builder: (context, v, _) => GradientText(
                   '\$${v.round()}',
-                  gradient: const LinearGradient(colors: [AppColors.green, AppColors.cyan]),
+                  gradient: LinearGradient(colors: [context.palette.green, context.palette.cyan]),
                   style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, height: 1.05),
                 ),
               ),
               Text('Ehtiyatlı (tez satış): \$${fast.maxBid.round()}',
-                  style: const TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                  style: TextStyle(color: context.palette.cyan, fontWeight: FontWeight.w700)),
               const SizedBox(height: 12),
               // Vəziyyət
               Wrap(spacing: 6, runSpacing: 6, children: [
@@ -551,40 +551,40 @@ class _BidScreenState extends State<BidScreen> {
                 const SizedBox(height: 4),
                 Text(
                   _trend(hist),
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
                 ),
                 const SizedBox(height: 10),
               ],
               Wrap(spacing: 6, runSpacing: 6, children: [
-                Pill('Bakı ~${mp.median.round()} ₼', color: AppColors.violet, icon: Icons.storefront_rounded),
+                Pill('Bakı ~${mp.median.round()} ₼', color: context.palette.violet, icon: Icons.storefront_rounded),
                 GestureDetector(
                   onTap: mp.ads.isEmpty
                       ? () => _snack('Elan siyahısı üçün ↻ ilə yenilə')
                       : () => Navigator.of(context).push(fadeScaleRoute(_BidListings(item: it, mp: mp))),
-                  child: Pill('${mp.count} elan ›', color: AppColors.blue, icon: Icons.list_rounded),
+                  child: Pill('${mp.count} elan ›', color: context.palette.blue, icon: Icons.list_rounded),
                 ),
-                Pill('kargo \$${r.cargo.toStringAsFixed(1)}', color: AppColors.muted, icon: Icons.flight_rounded),
+                Pill('kargo \$${r.cargo.toStringAsFixed(1)}', color: context.palette.muted, icon: Icons.flight_rounded),
                 if (r.overLimit)
                   Pill('gömrük \$${r.duty.round()} (${r.dutyPct.toStringAsFixed(0)}%) + ${r.feeAzn.round()} ₼',
-                      color: AppColors.orange, icon: Icons.account_balance_rounded)
+                      color: context.palette.orange, icon: Icons.account_balance_rounded)
                 else
                   Pill('limitə sığır (\$${r.valueUsd.round()} / \$${r.freeLeftUsd.round()})',
-                      color: AppColors.green, icon: Icons.verified_rounded),
-                if (r.fixedAzn > 0) Pill('IMEI+aksiz ${r.fixedAzn.round()} ₼', color: AppColors.orange),
+                      color: context.palette.green, icon: Icons.verified_rounded),
+                if (r.fixedAzn > 0) Pill('IMEI+aksiz ${r.fixedAzn.round()} ₼', color: context.palette.orange),
                 if (speed != null)
                   Pill('~${speed.$1.toStringAsFixed(speed.$1 < 3 ? 1 : 0)} gündə satılır (${speed.$2})',
-                      color: speed.$1 <= 3 ? AppColors.green : (speed.$1 <= 10 ? AppColors.orange : AppColors.red),
+                      color: speed.$1 <= 3 ? context.palette.green : (speed.$1 <= 10 ? context.palette.orange : context.palette.red),
                       icon: Icons.speed_rounded)
                 else
-                  const Pill('satış sürəti: məlumat yığılır', color: AppColors.muted, icon: Icons.speed_rounded),
-                Pill('yeniləndi ${_age(mp.updated)}', color: AppColors.muted),
+                  Pill('satış sürəti: məlumat yığılır', color: context.palette.muted, icon: Icons.speed_rounded),
+                Pill('yeniləndi ${_age(mp.updated)}', color: context.palette.muted),
               ]),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
                   child: GestureDetector(
                     onTap: () => _bought(it, r),
-                    child: const Pill('Aldım → Jurnala yaz', color: AppColors.green, icon: Icons.receipt_long_rounded),
+                    child: Pill('Aldım → Jurnala yaz', color: context.palette.green, icon: Icons.receipt_long_rounded),
                   ),
                 ),
                 if (it.name.endsWith('★'))
@@ -593,7 +593,7 @@ class _BidScreenState extends State<BidScreen> {
                       await store.removeCustom(it);
                       if (mounted) setState(() => _q.clear());
                     },
-                    child: const Pill('Sil', color: AppColors.red, icon: Icons.delete_rounded),
+                    child: Pill('Sil', color: context.palette.red, icon: Icons.delete_rounded),
                   ),
               ]),
             ]);
@@ -628,9 +628,9 @@ class _BidScreenState extends State<BidScreen> {
           radius: 16,
           child: Row(children: [
             Expanded(child: Text(it.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-            if (mp != null) Text('${mp.median.round()} ₼  ', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            if (mp != null) Text('${mp.median.round()} ₼  ', style: TextStyle(color: context.palette.muted, fontSize: 13)),
             Text(r == null ? '—' : '\$${r.maxBid.round()}',
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppColors.green)),
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: context.palette.green)),
           ]),
         ),
       ),
@@ -647,7 +647,7 @@ class _BidScreenState extends State<BidScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Əl ilə hesabla', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
         const SizedBox(height: 4),
-        const Text('Siyahıda yoxdursa: Bakıda neçəyə satılacağını yaz', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        Text('Siyahıda yoxdursa: Bakıda neçəyə satılacağını yaz', style: TextStyle(fontSize: 12, color: context.palette.muted)),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
@@ -676,14 +676,14 @@ class _BidScreenState extends State<BidScreen> {
         ]),
         if (r != null)
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            const Text('MAX BID  ', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+            Text('MAX BID  ', style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w700)),
             GradientText('\$${r.maxBid.round()}',
-                gradient: const LinearGradient(colors: [AppColors.green, AppColors.cyan]),
+                gradient: LinearGradient(colors: [context.palette.green, context.palette.cyan]),
                 style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900)),
           ]),
         if (r != null && r.overLimit)
           Text('gömrük \$${r.duty.round()} (${r.dutyPct.toStringAsFixed(0)}%) + ${r.feeAzn.round()} ₼ yığım',
-              style: const TextStyle(color: AppColors.orange, fontSize: 12)),
+              style: TextStyle(color: context.palette.orange, fontSize: 12)),
       ]),
     );
   }
@@ -713,7 +713,7 @@ class _BidListings extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     GradientText(item.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
                     Text('${ads.length} elan · median ~${mp.median.round()} ₼ · ucuzdan bahaya',
-                        style: const TextStyle(color: AppColors.muted)),
+                        style: TextStyle(color: context.palette.muted)),
                   ]),
                 ),
               ]),
@@ -741,12 +741,13 @@ class _Spark extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 46,
         width: double.infinity,
-        child: CustomPaint(painter: _SparkPainter(points)),
+        child: CustomPaint(painter: _SparkPainter(points, context.palette)),
       );
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.p);
+  _SparkPainter(this.p, this.colors);
+  final AppColors colors;
   final List<double> p;
 
   @override
@@ -760,7 +761,7 @@ class _SparkPainter extends CustomPainter {
       path.lineTo(pt(i).dx, pt(i).dy);
     }
     final up = p.last >= p.first;
-    final c = up ? AppColors.green : AppColors.red;
+    final c = up ? colors.green : colors.red;
     final fill = Path.from(path)
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
@@ -785,5 +786,5 @@ class _SparkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SparkPainter old) => old.p != p;
+  bool shouldRepaint(covariant _SparkPainter old) => old.p != p || old.colors != colors;
 }

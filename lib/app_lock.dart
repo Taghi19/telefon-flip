@@ -124,7 +124,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
           child: Listener(
            behavior: HitTestBehavior.opaque,
            child: Material(
-            color: AppColors.bg1,
+            color: context.palette.bg1,
             child: locked == null
                 ? const SizedBox.shrink()
                 : SafeArea(
@@ -134,9 +134,9 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
                         const Spacer(flex: 3),
                         const BrandMark(size: 56),
                         const SizedBox(height: AppSpace.lg),
-                        const Text('Telefon Flip', style: AppText.title),
+                        Text('Telefon Flip', style: context.type.title),
                         const SizedBox(height: 6),
-                        const Text('Tətbiq kilidlidir', style: AppText.footnote),
+                        Text('Tətbiq kilidlidir', style: context.type.footnote),
                         const Spacer(flex: 4),
                         GradientButton(
                           label: '$_method ilə aç',

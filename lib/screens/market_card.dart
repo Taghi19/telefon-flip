@@ -38,14 +38,14 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
       final diff = l.price - m!.sold!;
       rows.add(_row(
         Icons.sell_rounded,
-        AppColors.cyan,
+        context.palette.cyan,
         'Real satış: ~${m.sold} ₼',
         '${m.soldN} elan yox olub (son 45 gün)${m.ask != null ? ' · elanlarda ~${m.ask} ₼' : ''}',
         trailing: diff.abs() < 10
             ? null
             : Text(diff > 0 ? '+$diff ₼' : '−${-diff} ₼',
                 style: TextStyle(
-                    fontWeight: FontWeight.w800, color: diff > 0 ? AppColors.red : AppColors.green)),
+                    fontWeight: FontWeight.w800, color: diff > 0 ? context.palette.red : context.palette.green)),
       ));
     }
 
@@ -54,13 +54,13 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
     if (m?.fastHours != null && d >= .12) {
       rows.add(_row(
         Icons.bolt_rounded,
-        AppColors.orange,
+        context.palette.orange,
         'Tez ol: bu qiymətə orta ${_hours(m!.fastHours!)} gedir',
         'Bazardan ≥12% ucuz ${m.fastN} elanın yox olma müddəti',
         strong: true,
       ));
     } else if (m?.days != null) {
-      rows.add(_row(Icons.speed_rounded, AppColors.violet, 'Orta ${_days(m!.days!)} satılır',
+      rows.add(_row(Icons.speed_rounded, context.palette.violet, 'Orta ${_days(m!.days!)} satılır',
           m.fastHours != null ? 'ucuzları ~${_hours(m.fastHours!)} gedir' : null));
     }
 
@@ -72,7 +72,7 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
         final tired = (age ?? 0) >= 7 && drops.length >= 2;
         rows.add(_row(
           Icons.history_rounded,
-          tired ? AppColors.green : AppColors.muted,
+          tired ? context.palette.green : context.palette.muted,
           [
             if (age != null && age >= 1) '${age.round()} gündür satılmır',
             if (drops.length >= 2) '${drops.length - 1} dəfə endirib',
@@ -85,7 +85,7 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
       if (s.relist > 0) {
         rows.add(_row(
           Icons.repeat_rounded,
-          AppColors.orange,
+          context.palette.orange,
           'Yenidən yerləşdirilib (${s.relist} dəfə)',
           s.relistPrices.isEmpty ? null : 'əvvəlki qiymətlər: ${s.relistPrices.join(' → ')} ₼',
           note: 'Eyni telefon satılmır — bazarlıq şansı yüksəkdir',
@@ -94,7 +94,7 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
       if (s.dup > 0) {
         rows.add(_row(
           Icons.image_search_rounded,
-          AppColors.red,
+          context.palette.red,
           'Şəkillər başqa ${s.dup} elanda da var',
           'Fırıldaq, oğurluq və ya internetdən götürülmüş şəkil ola bilər — canlı şəkil istə',
           strong: true,
@@ -103,7 +103,7 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
       if (s.sellerAds >= 3) {
         rows.add(_row(
           Icons.storefront_rounded,
-          AppColors.pink,
+          context.palette.pink,
           'Satıcının ${s.sellerAds} aktiv iPhone elanı var',
           'Şəxsi kimi görünür, amma alverçi ola bilər',
         ));
@@ -114,13 +114,13 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.insights_rounded, color: AppColors.cyan, size: 20),
+          Icon(Icons.insights_rounded, color: context.palette.cyan, size: 20),
           const SizedBox(width: 8),
           const Expanded(
             child: Text('Bazar kəşfiyyatı', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           ),
           if (updated != null)
-            Text(_ago(updated), style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+            Text(_ago(updated), style: TextStyle(color: context.palette.muted, fontSize: 11)),
         ]),
         const SizedBox(height: 8),
         if (rows.isNotEmpty)
@@ -132,7 +132,7 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
                 : (mi.bootstrapped
                     ? 'Bu model üçün hələ kifayət qədər məlumat yoxdur. Bot işlədikcə toplanır.'
                     : 'Bot ilk tam skanı edir — siqnallar bir neçə gündən sonra görünəcək.'),
-            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+            style: TextStyle(color: context.palette.muted, fontSize: 13),
           ),
       ]),
     );
@@ -153,8 +153,8 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   style: TextStyle(
-                      fontWeight: strong ? FontWeight.w800 : FontWeight.w600, color: strong ? c : AppColors.text)),
-              if (sub != null) Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                      fontWeight: strong ? FontWeight.w800 : FontWeight.w600, color: strong ? c : context.palette.text)),
+              if (sub != null) Text(sub, style: TextStyle(color: context.palette.muted, fontSize: 12)),
               if (note != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -182,11 +182,11 @@ class MarketPills extends StatelessWidget {
           final s = mi.listing(l.uid);
           final pills = <Widget>[
             if (m?.fastHours != null && (l.discount ?? 0) >= .12)
-              Pill('~${_hours(m!.fastHours!)} gedir', color: AppColors.orange, icon: Icons.bolt_rounded),
-            if (s != null && s.dup > 0) const Pill('şəkil başqa elanda', color: AppColors.red),
-            if (s != null && s.relist > 0) Pill('${s.relist + 1}-ci dəfə', color: AppColors.orange),
-            if (s != null && s.drops.length >= 2) Pill('${s.drops.length - 1}× endirib', color: AppColors.green),
-            if (s != null && s.sellerAds >= 3) Pill('${s.sellerAds} elanlı satıcı', color: AppColors.pink),
+              Pill('~${_hours(m!.fastHours!)} gedir', color: context.palette.orange, icon: Icons.bolt_rounded),
+            if (s != null && s.dup > 0) Pill('şəkil başqa elanda', color: context.palette.red),
+            if (s != null && s.relist > 0) Pill('${s.relist + 1}-ci dəfə', color: context.palette.orange),
+            if (s != null && s.drops.length >= 2) Pill('${s.drops.length - 1}× endirib', color: context.palette.green),
+            if (s != null && s.sellerAds >= 3) Pill('${s.sellerAds} elanlı satıcı', color: context.palette.pink),
           ];
           if (pills.isEmpty) return const SizedBox.shrink();
           return Padding(

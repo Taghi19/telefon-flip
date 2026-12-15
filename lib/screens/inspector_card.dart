@@ -86,7 +86,7 @@ class _InspectorCardState extends State<InspectorCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            const Icon(Icons.document_scanner_rounded, color: AppColors.cyan, size: 20),
+            Icon(Icons.document_scanner_rounded, color: context.palette.cyan, size: 20),
             const SizedBox(width: 8),
             const Expanded(
               child: Text('AI DISPLAY INSPECTION',
@@ -95,7 +95,7 @@ class _InspectorCardState extends State<InspectorCard> {
             if (rec != null && !_busy)
               GestureDetector(
                 onTap: _run,
-                child: const Pill('Yenidən', color: AppColors.cyan, icon: Icons.refresh_rounded),
+                child: Pill('Yenidən', color: context.palette.cyan, icon: Icons.refresh_rounded),
               ),
           ]),
           const SizedBox(height: 12),
@@ -108,15 +108,15 @@ class _InspectorCardState extends State<InspectorCard> {
               onTap: l.photos.isEmpty ? null : _run,
             ),
           if (l.photos.isEmpty && rec == null)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text('Şəkillər yüklənəndən sonra yoxlamaq olar.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  style: TextStyle(color: context.palette.muted, fontSize: 12)),
             ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(_error!, style: const TextStyle(color: AppColors.red)),
+              child: Text(_error!, style: TextStyle(color: context.palette.red)),
             ),
           if (rec != null && !_busy) ..._result(rec),
         ],
@@ -127,17 +127,17 @@ class _InspectorCardState extends State<InspectorCard> {
   // ───────────── Nəticə ─────────────
 
   Color _riskColor(RiskLevel r) => switch (r) {
-        RiskLevel.unknown => AppColors.muted,
-        RiskLevel.low => AppColors.green,
-        RiskLevel.medium => AppColors.orange,
-        RiskLevel.high => AppColors.red,
+        RiskLevel.unknown => context.palette.muted,
+        RiskLevel.low => context.palette.green,
+        RiskLevel.medium => context.palette.orange,
+        RiskLevel.high => context.palette.red,
       };
 
   Color _statusColor(PartStatus s) => switch (s) {
-        PartStatus.ok => AppColors.green,
-        PartStatus.suspicious => AppColors.orange,
-        PartStatus.likelyReplaced => AppColors.red,
-        PartStatus.notVisible => AppColors.muted,
+        PartStatus.ok => context.palette.green,
+        PartStatus.suspicious => context.palette.orange,
+        PartStatus.likelyReplaced => context.palette.red,
+        PartStatus.notVisible => context.palette.muted,
       };
 
   List<Widget> _result(InspectionRecord rec) {
@@ -171,13 +171,13 @@ class _InspectorCardState extends State<InspectorCard> {
           Expanded(
             child: Text(risk.label, style: TextStyle(color: rc, fontWeight: FontWeight.w800, fontSize: 17)),
           ),
-          if (signs.isNotEmpty) Text('${signs.length} əlamət', style: const TextStyle(color: AppColors.muted)),
+          if (signs.isNotEmpty) Text('${signs.length} əlamət', style: TextStyle(color: context.palette.muted)),
         ]),
       ),
       if (insp.hasUnknownPart) ...[
         const SizedBox(height: 8),
-        const Text('Parts and Service History-də "Unknown Part" var — qəti sübut.',
-            style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
+        Text('Parts and Service History-də "Unknown Part" var — qəti sübut.',
+            style: TextStyle(color: context.palette.red, fontWeight: FontWeight.w700)),
       ],
       if (insp.photoQuality != 'good') ...[
         const SizedBox(height: 8),
@@ -185,7 +185,7 @@ class _InspectorCardState extends State<InspectorCard> {
           insp.photoQuality == 'insufficient'
               ? 'Şəkillər qərar vermək üçün yetərli deyil.'
               : 'Bəzi hissələr şəkillərdə görünmür.',
-          style: const TextStyle(color: AppColors.orange, fontSize: 13),
+          style: TextStyle(color: context.palette.orange, fontSize: 13),
         ),
       ],
 
@@ -196,7 +196,7 @@ class _InspectorCardState extends State<InspectorCard> {
           borderRadius: BorderRadius.circular(16),
           child: Container(
             height: 320,
-            color: Colors.black,
+            color: AppColors.photo,
             child: Stack(children: [
               PageView.builder(
                 controller: _pager,
@@ -207,7 +207,7 @@ class _InspectorCardState extends State<InspectorCard> {
               Positioned(
                 top: 8,
                 right: 8,
-                child: Pill('${_page + 1}/${rec.photos.length}', color: AppColors.text),
+                child: Pill('${_page + 1}/${rec.photos.length}', color: context.palette.text),
               ),
             ]),
           ),
@@ -235,7 +235,7 @@ class _InspectorCardState extends State<InspectorCard> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(s.evidence.sign),
                     Text('${s.part.title} · şəkil ${s.evidence.image + 1}',
-                        style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                        style: TextStyle(color: context.palette.muted, fontSize: 12)),
                   ]),
                 ),
               ]),
@@ -263,7 +263,7 @@ class _InspectorCardState extends State<InspectorCard> {
         const Text('Elan mətnində', style: h),
         const SizedBox(height: 6),
         for (final f in insp.textFlags)
-          Text('• $f', style: const TextStyle(color: AppColors.orange)),
+          Text('• $f', style: TextStyle(color: context.palette.orange)),
       ],
 
       if (insp.recommendation.isNotEmpty) ...[
@@ -277,19 +277,19 @@ class _InspectorCardState extends State<InspectorCard> {
       _VerifySection(rec: rec),
 
       const SizedBox(height: 12),
-      const Text(
+      Text(
         'Bu, şəkillərə əsaslanan ehtimaldır. Orijinallığı yalnız Parts and Service History və ya '
         'telefonu əldə yoxlamaq təsdiqləyir.',
-        style: TextStyle(color: AppColors.muted, fontSize: 11),
+        style: TextStyle(color: context.palette.muted, fontSize: 11),
       ),
     ];
   }
 }
 
 Color weightColor(EvidenceWeight w) => switch (w) {
-      EvidenceWeight.high => AppColors.red,
-      EvidenceWeight.medium => AppColors.orange,
-      EvidenceWeight.low => const Color(0xFFFACC15),
+      EvidenceWeight.high => AppColors.night.red,
+      EvidenceWeight.medium => AppColors.night.orange,
+      EvidenceWeight.low => AppColors.marker,
     };
 
 // ───────────── Şəkil + dairələr ─────────────
@@ -378,7 +378,7 @@ class _MarkPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 5
-          ..color = Colors.black54,
+          ..color = AppColors.scrim,
       );
       canvas.drawOval(
         rect,
@@ -410,24 +410,24 @@ class _VerifySection extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: fade(Colors.white, .05),
+            color: fade(context.palette.text, .05),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Telefonu yoxladın? Nəticəni qeyd et',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             const SizedBox(height: 4),
-            const Text('AI-nin dəqiqliyini ölçmək və prompt-u düzəltmək üçün.',
-                style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text('AI-nin dəqiqliyini ölçmək və prompt-u düzəltmək üçün.',
+                style: TextStyle(color: context.palette.muted, fontSize: 12)),
             const SizedBox(height: 8),
             for (final p in PartKind.values)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(children: [
                   Expanded(child: Text(p.title, style: const TextStyle(fontSize: 13))),
-                  _chip(p, Outcome.original, 'Orijinal', AppColors.green),
+                  _chip(context, p, Outcome.original, 'Orijinal', context.palette.green),
                   const SizedBox(width: 6),
-                  _chip(p, Outcome.replaced, 'Dəyişib', AppColors.red),
+                  _chip(context, p, Outcome.replaced, 'Dəyişib', context.palette.red),
                 ]),
               ),
             if (acc.total > 0) ...[
@@ -435,7 +435,7 @@ class _VerifySection extends StatelessWidget {
               Text(
                 'Ekran üzrə AI: düz tapdı ${acc.found} · boş həyəcan ${acc.falseAlarm} · '
                 'qaçırdı ${acc.missed} · düz "ok" ${acc.correctOk}',
-                style: TextStyle(color: acc.missed > 0 ? AppColors.orange : AppColors.muted, fontSize: 12),
+                style: TextStyle(color: acc.missed > 0 ? context.palette.orange : context.palette.muted, fontSize: 12),
               ),
             ],
           ]),
@@ -444,7 +444,7 @@ class _VerifySection extends StatelessWidget {
     );
   }
 
-  Widget _chip(PartKind p, Outcome o, String label, Color c) {
+  Widget _chip(BuildContext context, PartKind p, Outcome o, String label, Color c) {
     final selected = rec.verified[p.key] == o;
     return GestureDetector(
       onTap: () {
@@ -457,12 +457,12 @@ class _VerifySection extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? fade(c, .3) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? c : fade(Colors.white, .15)),
+          border: Border.all(color: selected ? c : fade(context.palette.text, .15)),
         ),
         child: Text(label,
             style: TextStyle(
               fontSize: 12,
-              color: selected ? c : AppColors.muted,
+              color: selected ? c : context.palette.muted,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             )),
       ),

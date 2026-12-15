@@ -25,14 +25,14 @@ class GlassBackButton extends StatelessWidget {
         child: GestureDetector(
           onTap: () => Navigator.of(context).maybePop(),
           child: Container(
-            width: 38,
-            height: 38,
+            width: AppSize.tap,
+            height: AppSize.tap,
             decoration: BoxDecoration(
-              color: fade(AppColors.bg1, .72),
+              color: fade(context.palette.bg1, .72),
               borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: AppColors.border, width: .8),
+              border: Border.all(color: context.palette.border, width: .8),
             ),
-            child: const Icon(Icons.chevron_left_rounded, size: 24, color: AppColors.text),
+            child: Icon(Icons.chevron_left_rounded, size: 24, color: context.palette.text),
           ),
         ),
       );
@@ -58,14 +58,14 @@ class ResultsScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const GlassBackButton(),
                 const SizedBox(height: AppSpace.md),
-                Text('${items.length} elan', style: AppText.largeTitle.copyWith(fontFeatures: AppText.tab)),
+                Text('${items.length} elan', style: context.type.largeTitle.copyWith(fontFeatures: AppText.tab)),
                 const SizedBox(height: 2),
                 Text(
                   [
                     '${result.scanned} elan yoxlanıldı',
                     if (cheap > 0) '$cheap-i bazardan ≥15% ucuz',
                   ].join(' · '),
-                  style: AppText.footnote,
+                  style: context.type.footnote,
                 ),
                 for (final e in result.errors)
                   Padding(
@@ -109,14 +109,14 @@ class ListingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = l.discount;
     final flags = [
-      for (final r in l.redFlags) Pill(r, color: AppColors.red),
-      for (final w in l.warnings) Pill(w, color: AppColors.orange),
+      for (final r in l.redFlags) Pill(r, color: context.palette.red),
+      for (final w in l.warnings) Pill(w, color: context.palette.orange),
     ];
     return Tilt3D(
       onTap: () => Navigator.of(context).push(fadeScaleRoute(DetailScreen(listing: l, heroTag: '$heroPrefix${l.uid}', generic: generic))),
       child: Glass(
         padding: const EdgeInsets.all(AppSpace.md),
-        borderColor: l.redFlags.isNotEmpty ? fade(AppColors.red, .35) : null,
+        borderColor: l.redFlags.isNotEmpty ? fade(context.palette.red, .35) : null,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -162,13 +162,13 @@ class ListingCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 4),
                   Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    Text('${l.price} ₼', style: AppText.priceM),
+                    Text('${l.price} ₼', style: context.type.priceM),
                     const SizedBox(width: AppSpace.sm),
                     if (l.median != null)
                       Flexible(
                         child: Text('bazar ~${l.median!.round()} ₼',
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
+                            style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
                       ),
                     const Spacer(),
                     if (d != null) DiscountBadge(d),
@@ -178,14 +178,14 @@ class ListingCard extends StatelessWidget {
                     [l.source.label, if (l.city.isNotEmpty) l.city, ago(l.updatedAt)].where((e) => e.isNotEmpty).join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.caption,
+                    style: context.type.caption,
                   ),
                   if (flags.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Wrap(spacing: 4, runSpacing: 4, children: [
                         ...flags.take(2),
-                        if (flags.length > 2) Pill('+${flags.length - 2}', color: AppColors.muted),
+                        if (flags.length > 2) Pill('+${flags.length - 2}', color: context.palette.muted),
                       ]),
                     ),
                   MarketPills(listing: l),

@@ -31,7 +31,7 @@ Future<void> showShareSheet(
 
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: AppColors.bg2,
+    backgroundColor: context.palette.bg2,
     builder: (sheet) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
@@ -40,17 +40,17 @@ Future<void> showShareSheet(
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text(subtitle, style: const TextStyle(color: AppColors.muted)),
+          child: Text(subtitle, style: TextStyle(color: context.palette.muted)),
         ),
-        tile(Icons.chat_rounded, const Color(0xFF25D366), 'WhatsApp',
+        tile(Icons.chat_rounded, AppColors.whatsapp, 'WhatsApp',
             () => go(sheet, 'https://wa.me/?text=${Uri.encodeComponent(text)}')),
         tile(
           Icons.send_rounded,
-          const Color(0xFF2AABEE),
+          AppColors.telegram,
           'Telegram',
           () => go(sheet, 'https://t.me/share/url?url=${Uri.encodeComponent(url)}&text=${Uri.encodeComponent(title)}'),
         ),
-        tile(Icons.copy_rounded, AppColors.cyan, 'Kopyala', () {
+        tile(Icons.copy_rounded, context.palette.cyan, 'Kopyala', () {
           Clipboard.setData(ClipboardData(text: text));
           HapticFeedback.lightImpact();
           Navigator.pop(sheet);

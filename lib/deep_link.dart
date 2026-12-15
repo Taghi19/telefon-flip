@@ -223,9 +223,9 @@ class _DeepLinkScreenState extends State<DeepLinkScreen> {
           const Align(alignment: Alignment.centerLeft, child: GlassBackButton()),
           const Spacer(),
           if (_error == null) ...[
-            const Center(child: CircularProgressIndicator()),
+            const LoadingRows(count: 2),
             const SizedBox(height: AppSpace.md),
-            Center(child: Text('${widget.source.label} elanı açılır...', style: AppText.footnote)),
+            Center(child: Text('${widget.source.label} elanı açılır...', style: context.type.footnote)),
           ] else ...[
             ErrorState(message: _error!, onRetry: _load),
             const SizedBox(height: AppSpace.md),
