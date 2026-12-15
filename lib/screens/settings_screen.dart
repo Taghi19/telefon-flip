@@ -5,6 +5,7 @@ import '../app_lock.dart';
 import '../market_intel.dart';
 import '../settings.dart';
 import '../ui.dart';
+import 'detail_parts.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -88,15 +89,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _rowTitle(IconData icon, String title, {String? sub, Widget? trailing}) => Padding(
         padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.md, AppSpace.md),
         child: Row(children: [
-          Icon(icon, size: 20, color: AppColors.muted),
+          Icon(icon, size: AppSize.icon, color: context.palette.muted),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: AppText.callout),
-              if (sub != null) ...[const SizedBox(height: 2), Text(sub, style: AppText.caption)],
+              Text(title, style: context.type.callout),
+              if (sub != null) ...[const SizedBox(height: AppSpace.xxs), Text(sub, style: context.type.caption)],
+              if (trailing != null && context.largeType) ...[
+                const SizedBox(height: AppSpace.sm), trailing,
+              ],
             ]),
           ),
-          if (trailing != null) trailing,
+          if (trailing != null && !context.largeType) trailing,
         ]),
       );
 
@@ -108,22 +112,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onTap: () => FocusScope.of(context).unfocus(),
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 40),
+          padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + AppSpace.footer),
           children: [
-            const Text('Ayarlar', style: AppText.largeTitle),
+            const TabHeader(icon: Icons.settings_outlined, title: 'Ayarlar',
+              subtitle: 'Görünüş, təhlükəsizlik və xidmətlər'),
+            const SectionHeader('Görünüş'),
+            const ThemeChoice(),
 
             // ── Təhlükəsizlik ──
             SettingsGroup(
               title: 'Təhlükəsizlik',
-              footer: 'Açıq olanda tətbiq açılanda və 30 saniyədən çox arxa fonda qalanda kimlik soruşulur.',
+              footer: 'Kilid aktivdirsə, tətbiqi açanda və 30 saniyədən çox fasilədən sonra geri qayıdanda kimliyin təsdiqi tələb olunur.',
               children: [
                 _rowTitle(
                   _lockMethod == 'Face ID' ? Icons.face_rounded : Icons.lock_outline_rounded,
-                  '$_lockMethod ilə kilid',
+                  _lockMethod == 'kod' ? 'Kod ilə kilid' : '$_lockMethod ilə kilid',
                   sub: _lockAvailable ? null : 'Telefonda Face ID / kod qurulmayıb',
                   trailing: Switch.adaptive(
                     value: _lock,
-                    activeTrackColor: AppColors.green,
+                    activeTrackColor: context.palette.green,
                     onChanged: _lockAvailable ? _toggleLock : null,
                   ),
                 ),
@@ -143,7 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Claude API',
                   sub: _hasKey ? 'Açar təhlükəsiz yaddaşdadır' : 'Açarı console.anthropic.com → API Keys-dən al',
                   trailing: Pill(_hasKey ? 'aktiv' : 'açar yoxdur',
-                      color: _hasKey ? AppColors.green : AppColors.orange),
+                      color: _hasKey ? context.palette.green : context.palette.orange),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
@@ -153,8 +160,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       obscureText: true,
                       autocorrect: false,
                       decoration: InputDecoration(
-                        labelText: _hasKey ? 'Yeni açar (dəyişmək üçün)' : 'API açarı (sk-ant-...)',
-                        prefixIcon: const Icon(Icons.key_rounded, size: 18),
+                        labelText: _hasKey ? 'Yeni açar (dəyişmək üçün)' : 'API açarı',
+                        prefixIcon: const Icon(Icons.key_rounded, size: AppSize.compactIcon),
                       ),
                     ),
                     const SizedBox(height: AppSpace.sm),
@@ -163,8 +170,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       autocorrect: false,
                       decoration: const InputDecoration(
                         labelText: 'Model',
+                        helperMaxLines: 4,
                         helperText: 'claude-sonnet-5-5 — sürətli · claude-opus-5-5 — daha dəqiq',
-                        prefixIcon: Icon(Icons.memory_rounded, size: 18),
+                        prefixIcon: Icon(Icons.memory_rounded, size: AppSize.compactIcon),
                       ),
                     ),
                   ]),
@@ -182,7 +190,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Axtarış dərinliyi',
                   sub: 'Hər saytdan $_pages səhifə',
                   trailing: Text('~${_pages * 50} elan',
-                      style: AppText.callout.copyWith(color: AppColors.muted, fontFeatures: AppText.tab)),
+                      style: context.type.callout.copyWith(color: context.palette.muted, fontFeatures: AppText.tab)),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
@@ -205,12 +213,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // ── Haqqında ──
             SettingsGroup(
               title: 'Haqqında',
-              footer: 'Elanlar birbaşa telefondan çəkilir, server yoxdur. '
+              footer: 'Tətbiq elanları birbaşa saytlardan alır. '
                   'Hər AI yoxlaması Claude API hesabından kiçik məbləğ çıxır.',
               children: [
                 _rowTitle(Icons.info_outline_rounded, 'Versiya',
                     trailing: Text(kAppVersion,
-                        style: AppText.callout.copyWith(color: AppColors.muted, fontFeatures: AppText.tab))),
+                        style: context.type.callout.copyWith(color: context.palette.muted, fontFeatures: AppText.tab))),
               ],
             ),
           ],
@@ -243,50 +251,47 @@ class _BotStatusCard extends StatelessWidget {
           final Color c;
           final String state, hint;
           if (age == null) {
-            c = AppColors.faint;
+            c = context.palette.faint;
             state = 'Məlumat yoxdur';
-            hint = mi.error ?? 'Bot hələ heç nə dərc etməyib';
+            hint = mi.error == null ? 'Bot hələ heç nə dərc etməyib' : 'Məlumatı almaq mümkün olmadı. Yenidən yoxla.';
           } else if (age <= const Duration(minutes: 35)) {
-            c = AppColors.green;
+            c = context.palette.green;
             state = 'İşləyir';
             hint = 'Hər 15 dəqiqədən bir yenilənir';
           } else if (age <= const Duration(hours: 2)) {
-            c = AppColors.orange;
+            c = context.palette.orange;
             state = 'Gecikir';
             hint = 'Server gec cavab verir — bir az gözlə';
           } else {
-            c = AppColors.red;
+            c = context.palette.red;
             state = 'Dayanıb';
             hint = 'Serverdə yoxla: systemctl status market-bot';
           }
           return Glass(
-            borderColor: age != null && age > const Duration(hours: 2) ? fade(AppColors.red, .35) : null,
+            borderColor: age != null && age > const Duration(hours: 2) ? fade(context.palette.red, .35) : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                Container(width: AppSpace.sm, height: AppSpace.sm, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
                 const SizedBox(width: AppSpace.sm),
-                Text(state, style: AppText.headline.copyWith(color: age == null ? AppColors.muted : c)),
-                const Spacer(),
+                Expanded(child: Text(state, style: context.type.headline.copyWith(color: age == null ? context.palette.muted : c))),
                 if (mi.loading)
-                  const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  const LoadingMark()
                 else
-                  GestureDetector(
-                    onTap: () {
+                  IconButton(
+                    tooltip: 'Botun vəziyyətini yenilə',
+                    onPressed: () {
                       HapticFeedback.selectionClick();
                       MarketIntel.instance.load(force: true);
                     },
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(Icons.refresh_rounded, size: 20, color: AppColors.muted),
-                    ),
+                    icon: const Icon(Icons.refresh_rounded),
                   ),
               ]),
-              const SizedBox(height: 4),
-              Text(hint, style: AppText.footnote),
+              const SizedBox(height: AppSpace.xs),
+              Text(hint, style: context.type.footnote),
               if (upd != null) ...[
                 const SizedBox(height: AppSpace.md),
                 const Divider(),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 KeyValueRow('Sonuncu yenilənmə', _ago(upd)),
                 KeyValueRow('Modellər', '${mi.modelCount}'),
                 KeyValueRow('Siqnallı elanlar', '${mi.signalCount}'),
@@ -296,4 +301,67 @@ class _BotStatusCard extends StatelessWidget {
           );
         },
       );
+}
+
+
+/// This choice is independent of the API key/model form and takes effect immediately.
+class ThemeChoice extends StatelessWidget {
+  const ThemeChoice({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: Appearance.instance,
+    builder: (context, current, _) {
+      Widget option(ThemeMode mode, IconData icon, String label) {
+        final active = current == mode;
+        final p = context.palette;
+        final color = active ? p.green : p.muted;
+        return Semantics(
+          selected: active, button: true, inMutuallyExclusiveGroup: true,
+          child: Material(
+            color: active ? fade(color, .12) : p.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              side: BorderSide(color: active ? color : p.border)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () async {
+                if (active) return;
+                HapticFeedback.selectionClick();
+                final saved = await Appearance.instance.select(mode);
+                if (!saved && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Görünüş yadda saxlanmadı. Yenidən cəhd et.')));
+                }
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSize.action),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.md),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(icon, color: color, size: AppSize.icon),
+                    const SizedBox(width: AppSpace.sm),
+                    Flexible(child: Text(label, style: context.type.callout.copyWith(
+                        color: active ? color : p.text, fontWeight: FontWeight.w600))),
+                    if (active) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      Icon(Icons.check_rounded, color: color, size: AppSize.icon),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      final dark = option(ThemeMode.dark, Icons.dark_mode_outlined, 'Qaranlıq');
+      final light = option(ThemeMode.light, Icons.light_mode_outlined, 'İşıqlı');
+      if (context.largeType || MediaQuery.sizeOf(context).width < 350) {
+        return Column(children: [dark, const SizedBox(height: AppSpace.sm), light]);
+      }
+      return Row(children: [
+        Expanded(child: dark), const SizedBox(width: AppSpace.sm), Expanded(child: light),
+      ]);
+    },
+  );
 }

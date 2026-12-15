@@ -20,7 +20,7 @@ class PhoneSavedScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(
             AppSpace.lg, AppSpace.lg, AppSpace.lg, MediaQuery.viewInsetsOf(ctx).bottom + AppSpace.lg),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Qeyd', style: AppText.headline),
+          Text('Qeyd', style: context.type.headline),
           const SizedBox(height: AppSpace.md),
           TextField(
             controller: ctl,
@@ -50,7 +50,7 @@ class PhoneSavedScreen extends StatelessWidget {
           final items = Favorites.instance.items;
           final drops = items.where((e) => e.listing.price < e.savedPrice).length;
           return ListView.builder(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + 40),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + AppSpace.footer),
             itemCount: items.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {
@@ -59,8 +59,8 @@ class PhoneSavedScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const GlassBackButton(),
                     const SizedBox(height: AppSpace.md),
-                    const Text('Saxlanılan', style: AppText.largeTitle),
-                    const SizedBox(height: 2),
+                    Text('Saxlanılan', style: context.type.largeTitle),
+                    const SizedBox(height: AppSpace.xxs),
                     Text(
                       items.isEmpty
                           ? 'Telefon elanları'
@@ -69,7 +69,7 @@ class PhoneSavedScreen extends StatelessWidget {
                               if (drops > 0) '$drops-nin qiyməti düşüb',
                               'silmək üçün sola sürüşdür',
                             ].join(' · '),
-                      style: AppText.footnote,
+                      style: context.type.footnote,
                     ),
                     if (items.isEmpty)
                       const EmptyState(
@@ -91,10 +91,10 @@ class PhoneSavedScreen extends StatelessWidget {
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(right: AppSpace.xl),
                     decoration: BoxDecoration(
-                      color: fade(AppColors.red, .16),
+                      color: fade(context.palette.red, .16),
                       borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
-                    child: const Icon(Icons.delete_outline_rounded, color: AppColors.red, size: 24),
+                    child: Icon(Icons.delete_outline_rounded, color: context.palette.red, size: AppSize.largeIcon),
                   ),
                   onDismissed: (_) {
                     HapticFeedback.mediumImpact();
@@ -114,19 +114,19 @@ class PhoneSavedScreen extends StatelessWidget {
                     l: it.listing,
                     heroPrefix: 's',
                     extra: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(spacing: 4, runSpacing: 4, children: [
+                      padding: const EdgeInsets.only(top: AppSpace.compact),
+                      child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                         if (diff < 0)
                           Pill('${it.savedPrice} → ${it.listing.price} ₼',
-                              color: AppColors.green, icon: Icons.south_rounded)
+                              color: context.palette.green, icon: Icons.south_rounded)
                         else if (diff > 0)
                           Pill('${it.savedPrice} → ${it.listing.price} ₼',
-                              color: AppColors.red, icon: Icons.north_rounded),
+                              color: context.palette.red, icon: Icons.north_rounded),
                         GestureDetector(
                           onTap: () => _editNote(context, it),
                           child: Pill(
                             it.note.isEmpty ? 'Qeyd əlavə et' : it.note,
-                            color: AppColors.muted,
+                            color: context.palette.muted,
                             icon: Icons.edit_note_rounded,
                           ),
                         ),
@@ -156,7 +156,7 @@ class PhoneRecentScreen extends StatelessWidget {
         builder: (context, _) {
           final items = RecentPhones.instance.items;
           return ListView.builder(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + 40),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + AppSpace.footer),
             itemCount: items.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {
@@ -169,12 +169,12 @@ class PhoneRecentScreen extends StatelessWidget {
                       if (items.isNotEmpty)
                         TextButton(
                           onPressed: RecentPhones.instance.clear,
-                          style: TextButton.styleFrom(foregroundColor: AppColors.muted),
+                          style: TextButton.styleFrom(foregroundColor: context.palette.muted),
                           child: const Text('Təmizlə'),
                         ),
                     ]),
                     const SizedBox(height: AppSpace.md),
-                    const Text('Son baxdıqlarım', style: AppText.largeTitle),
+                    Text('Son baxdıqlarım', style: context.type.largeTitle),
                     if (items.isEmpty)
                       const EmptyState(
                         icon: Icons.history_rounded,

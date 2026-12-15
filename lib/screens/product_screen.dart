@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models.dart';
 import '../product_search.dart';
 import '../ui.dart';
+import 'detail_parts.dart';
 import 'results_screen.dart' show ListingCard;
 
 /// "Axtar" tabı: istənilən məhsulu tap.az və lalafo-da axtarır,
@@ -123,19 +124,19 @@ class _ProductScreenState extends State<ProductScreen> {
         isScrollControlled: true,
         useSafeArea: true,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSheet) => Padding(
+          builder: (ctx, setSheet) => SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
                 AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg + MediaQuery.viewInsetsOf(ctx).bottom),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Center(
                 child: Container(
-                  width: 36,
-                  height: 4,
+                  width: AppSize.handle,
+                  height: AppSpace.xs,
                   margin: const EdgeInsets.only(bottom: AppSpace.md),
-                  decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(AppRadius.indicator)),
                 ),
               ),
-              Text(title, style: AppText.headline),
+              Text(title, style: context.type.headline),
               const SizedBox(height: AppSpace.md),
               body(ctx, setSheet),
             ]),
@@ -208,8 +209,8 @@ class _ProductScreenState extends State<ProductScreen> {
             for (final s in _Sort.values) ...[
               if (s != _Sort.values.first) const Divider(indent: AppSpace.lg),
               ListTile(
-                title: Text(_sortNames[s]!, style: AppText.callout),
-                trailing: s == _sort ? const Icon(Icons.check_rounded, color: AppColors.green, size: 20) : null,
+                title: Text(_sortNames[s]!, style: context.type.callout),
+                trailing: s == _sort ? Icon(Icons.check_rounded, color: context.palette.green, size: AppSize.icon) : null,
                 onTap: () {
                   Navigator.pop(ctx);
                   _toggle(() => _sort = s);
@@ -227,54 +228,50 @@ class _ProductScreenState extends State<ProductScreen> {
     return Scaffold(
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
-        child: ListView(
+        child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 90),
-          children: [
-            const ScreenTitle('Axtar', subtitle: 'İstənilən məhsul · tap.az + lalafo'),
-            const SizedBox(height: AppSpace.sm),
-            _searchField(),
-            if (_busy) ...[
-              const SizedBox(height: 48),
-              const Center(child: CircularProgressIndicator()),
-              const SizedBox(height: AppSpace.md),
-              Center(child: Text('"$_query" axtarılır...', style: AppText.footnote)),
-            ] else if (!hasResults)
-              ..._startView()
-            else ...[
-              for (final e in _errors)
-                Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: ErrorState(message: e)),
-              const SizedBox(height: AppSpace.md),
-              _filters(),
-              if (_stats != null) ...[
-                const SectionHeader('Ortaq qiymət'),
-                _StatsCard(stats: _stats!, query: _query!),
-              ],
-              SectionHeader(
-                '${_items.length} elan',
-                trailing: GestureDetector(
-                  onTap: _sortSheet,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(_sortNames[_sort]!, style: AppText.caption.copyWith(color: AppColors.green)),
-                    const Icon(Icons.unfold_more_rounded, size: 16, color: AppColors.green),
-                  ]),
-                ),
-              ),
-              if (_items.isEmpty)
-                EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'Elan tapılmadı',
-                  message: _raw.isEmpty
-                      ? 'Başqa söz yoxla'
-                      : '${_raw.length} elan süzgəcdən keçmədi — "Dəqiq" və ya "Aksessuarsız"-ı söndür',
-                )
-              else
-                for (final l in _items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                    child: ListingCard(l: l, heroPrefix: 'p', generic: true),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, AppSpace.md),
+              sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const TabHeader(icon: Icons.search_rounded, title: 'Axtar',
+                    subtitle: 'İstənilən məhsul · tap.az + lalafo'),
+                const SizedBox(height: AppSpace.lg),
+                _searchField(),
+                if (_busy) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  Text('"$_query" axtarılır...', style: context.type.footnote),
+                  const LoadingRows(),
+                ] else if (!hasResults)
+                  ..._startView()
+                else ...[
+                  for (final e in _errors)
+                    Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: ErrorState(message: e)),
+                  const SizedBox(height: AppSpace.md),
+                  _filters(),
+                  if (_stats != null) ...[
+                    const SectionHeader('Ortaq qiymət'),
+                    _StatsCard(stats: _stats!, query: _query!),
+                  ],
+                  SectionHeader('${_items.length} elan', trailing: SortControl(
+                    label: _sortNames[_sort]!, onTap: _sortSheet)),
+                  if (_items.isEmpty) EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'Elan tapılmadı',
+                    message: _raw.isEmpty ? 'Başqa söz yoxla'
+                        : '${_raw.length} elan süzgəcdən keçmədi — "Dəqiq" və ya "Aksessuarsız"-ı söndür',
                   ),
-            ],
+                ],
+              ])),
+            ),
+            if (hasResults)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                sliver: SliverList.builder(itemCount: _items.length, itemBuilder: (context, index) =>
+                  Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                    child: ListingCard(l: _items[index], heroPrefix: 'p', generic: true))),
+              ),
+            SliverToBoxAdapter(child: SizedBox(height: pad.bottom + AppSpace.xl)),
           ],
         ),
       ),
@@ -288,13 +285,13 @@ class _ProductScreenState extends State<ProductScreen> {
         onSubmitted: (_) => _search(),
         decoration: InputDecoration(
           hintText: 'Məs. AirPods Pro 3, PS5, Dyson...',
-          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+          prefixIcon: const Icon(Icons.search_rounded, size: AppSize.icon),
           suffixIcon: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _ctl,
             builder: (context, v, _) => v.text.isEmpty
                 ? const SizedBox.shrink()
                 : IconButton(
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 20, color: AppColors.green),
+                    icon: Icon(Icons.arrow_forward_rounded, size: AppSize.icon, color: context.palette.green),
                     onPressed: _search,
                   ),
           ),
@@ -308,23 +305,23 @@ class _ProductScreenState extends State<ProductScreen> {
             padding: EdgeInsets.zero,
             child: Column(children: [
               for (var i = 0; i < _recent.length; i++) ...[
-                if (i > 0) const Divider(indent: 44),
+                if (i > 0) const Divider(indent: AppSize.badge),
                 InkWell(
                   onTap: () => _search(_recent[i]),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.lg, 12, AppSpace.sm, 12),
+                    padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.sm, AppSpace.md),
                     child: Row(children: [
-                      const Icon(Icons.history_rounded, size: 18, color: AppColors.muted),
+                      Icon(Icons.history_rounded, size: AppSize.compactIcon, color: context.palette.muted),
                       const SizedBox(width: AppSpace.md),
-                      Expanded(child: Text(_recent[i], style: AppText.callout)),
+                      Expanded(child: Text(_recent[i], style: context.type.callout)),
                       GestureDetector(
                         onTap: () async {
                           final r = await ProductSearch.removeRecent(_recent[i]);
                           if (mounted) setState(() => _recent = r);
                         },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(Icons.close_rounded, size: 16, color: AppColors.faint),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                          child: Icon(Icons.close_rounded, size: AppSize.inlineIcon, color: context.palette.faint),
                         ),
                       ),
                     ]),
@@ -335,14 +332,14 @@ class _ProductScreenState extends State<ProductScreen> {
           ),
         ],
         const SectionHeader('Nümunə'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
           for (final e in _examples) GlowChip(label: e, selected: false, onTap: () => _search(e)),
         ]),
         const SizedBox(height: AppSpace.xl),
-        const Text(
+        Text(
           'Yazdığın məhsulu hər iki saytda axtarır, bütün elanları göstərir və '
           'ortaq qiyməti hesablayır. Kənar qiymətlər, aksessuarlar və kopyalar hesaba alınmır.',
-          style: AppText.footnote,
+          style: context.type.footnote,
         ),
       ];
 
@@ -350,12 +347,7 @@ class _ProductScreenState extends State<ProductScreen> {
     final priceLabel = _min == null && _max == null
         ? 'Qiymət'
         : '${_min ?? 0}–${_max != null ? '$_max' : '∞'} ₼';
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final c in [
+    return ChipStrip(children: [
             GlowChip(label: 'tap.az', selected: _tap, onTap: () => _toggle(() => _tap = !_tap)),
             GlowChip(label: 'lalafo', selected: _lal, onTap: () => _toggle(() => _lal = !_lal)),
             GlowChip(label: 'Dəqiq', selected: _exact, onTap: () => _toggle(() => _exact = !_exact)),
@@ -363,15 +355,9 @@ class _ProductScreenState extends State<ProductScreen> {
             GlowChip(
                 label: 'Yalnız şəxsi', selected: _onlyPrivate, onTap: () => _toggle(() => _onlyPrivate = !_onlyPrivate)),
             GlowChip(label: priceLabel, selected: _min != null || _max != null, onTap: _priceSheet),
-          ])
-            Padding(padding: const EdgeInsets.only(right: AppSpace.sm), child: c),
-        ],
-      ),
-    );
+    ]);
   }
 }
-
-// ───────────────────────── Statistika kartı ─────────────────────────
 
 class _StatsCard extends StatelessWidget {
   const _StatsCard({required this.stats, required this.query});
@@ -385,11 +371,11 @@ class _StatsCard extends StatelessWidget {
     final s = stats;
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(query, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.footnote),
-        const SizedBox(height: 2),
-        Text('~${_p(s.median)}', style: AppText.priceXL),
+        Text(query, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.footnote),
+        const SizedBox(height: AppSpace.xxs),
+        Text('~${_p(s.median)}', style: context.type.priceL),
         Text('orta hesab ${_p(s.mean)} · ${s.count} elan əsasında',
-            style: AppText.footnote.copyWith(fontFeatures: AppText.tab)),
+            style: context.type.footnote.copyWith(fontFeatures: AppText.tab)),
         const SizedBox(height: AppSpace.lg),
         _Histogram(stats: s),
         const SizedBox(height: AppSpace.md),
@@ -403,7 +389,7 @@ class _StatsCard extends StatelessWidget {
         if (s.excluded > 0) ...[
           const SizedBox(height: AppSpace.xs),
           Text('${s.excluded} elan kənar qiymət və ya kopya olduğu üçün hesaba alınmadı',
-              style: AppText.caption),
+              style: context.type.caption),
         ],
       ]),
     );
@@ -420,30 +406,30 @@ class _Histogram extends StatelessWidget {
     final peak = h.fold<int>(1, (a, b) => b > a ? b : a);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
-        height: 64,
+        height: AppSize.chart,
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           for (var i = 0; i < h.length; i++)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
                 child: Container(
                   height: h[i] == 0 ? 2 : 6 + 58 * h[i] / peak,
                   decoration: BoxDecoration(
-                    color: i == stats.medianBucket ? AppColors.green : AppColors.cardHi,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                    color: i == stats.medianBucket ? context.palette.green : context.palette.cardHi,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.indicator)),
                   ),
                 ),
               ),
             ),
         ]),
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: AppSpace.compact),
       Row(children: [
-        Text('${stats.histFrom.round()} ₼', style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
+        Text('${stats.histFrom.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
         const Spacer(),
-        Text('qiymət paylanması', style: AppText.caption.copyWith(color: AppColors.faint)),
+        Text('qiymət paylanması', style: context.type.caption.copyWith(color: context.palette.faint)),
         const Spacer(),
-        Text('${stats.histTo.round()} ₼', style: AppText.caption.copyWith(fontFeatures: AppText.tab)),
+        Text('${stats.histTo.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
       ]),
     ]);
   }

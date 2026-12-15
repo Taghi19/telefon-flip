@@ -17,11 +17,9 @@ import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'ui.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light.copyWith(
-    systemNavigationBarColor: AppColors.bg2,
-  ));
+  await Appearance.instance.restore();
   Favorites.instance.load();
   RecentPhones.instance.load();
   CarStore.instance.load();
@@ -36,16 +34,27 @@ class TelefonFlipApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Telefon Flip',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      darkTheme: buildTheme(),
-      themeMode: ThemeMode.dark,
-      navigatorKey: appNavigatorKey,
-      // Kilid Navigator-un üstündədir: açıq olan bütün səhifələri (linkdən açılanlar da) örtür
-      builder: (context, child) => AuroraBackground(child: LockGate(child: child ?? const SizedBox())),
-      home: const HomeShell(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: Appearance.instance,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'Telefon Flip',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(AppColors.day),
+        darkTheme: buildTheme(AppColors.night),
+        themeMode: mode,
+        themeAnimationDuration: Duration.zero,
+        navigatorKey: appNavigatorKey,
+        builder: (context, child) {
+          final colors = context.palette;
+          final overlay = colors.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: overlay.copyWith(systemNavigationBarColor: colors.bg2),
+            child: ColoredBox(color: colors.bg1,
+                child: LockGate(child: child ?? const SizedBox())),
+          );
+        },
+        home: const HomeShell(),
+      ),
     );
   }
 }
@@ -95,38 +104,35 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.bg2,
-          border: Border(top: BorderSide(color: AppColors.border, width: .5)),
+        decoration: BoxDecoration(
+          color: context.palette.bg2,
+          border: Border(top: BorderSide(color: context.palette.border, width: .5)),
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 52,
-            child: Row(children: [
+          child: LayoutBuilder(builder: (context, constraints) {
+            final compact = constraints.maxWidth < 365 || context.largeType;
+            final minWidth = constraints.maxWidth / _tabs.length;
+            final children = [
               for (var i = 0; i < _tabs.length; i++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == _tab,
-                    label: _tabs[i].$2,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (i == _tab) return;
-                        HapticFeedback.selectionClick();
-                        setState(() => _tab = i);
-                      },
-                      child: _NavItem(
-                        icon: _tabs[i].$1,
-                        label: _tabs[i].$2,
-                        active: i == _tab,
-                      ),
-                    ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: minWidth, minHeight: AppSize.tap),
+                  child: _NavItem(
+                    icon: _tabs[i].$1, label: _tabs[i].$2,
+                    active: i == _tab, compact: compact,
+                    onTap: () {
+                      if (_tab == i) return;
+                      HapticFeedback.selectionClick();
+                      setState(() => _tab = i);
+                    },
                   ),
                 ),
-            ]),
-          ),
+            ];
+            if (minWidth < AppSize.tap) {
+              return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: children));
+            }
+            return Row(children: [for (final item in children) Expanded(child: item)]);
+          }),
         ),
       ),
     );
@@ -134,45 +140,44 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.icon, required this.label, required this.active, this.badge = false});
+  const _NavItem({required this.icon, required this.label, required this.active,
+    required this.onTap, required this.compact});
   final IconData icon;
   final String label;
   final bool active;
-  final bool badge;
+  final bool compact;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final c = active ? AppColors.green : AppColors.muted;
-    final iconW = Icon(icon, size: 23, color: c);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (badge)
-          ListenableBuilder(
-            listenable: Favorites.instance,
-            builder: (context, _) {
-              final n = Favorites.instance.count;
-              return Badge(
-                isLabelVisible: n > 0,
-                backgroundColor: AppColors.green,
-                textColor: AppColors.onGreen,
-                label: Text('$n'),
-                child: iconW,
-              );
-            },
-          )
-        else
-          iconW,
-        const SizedBox(height: 3),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(fontSize: 10, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: c),
+    final color = active ? context.palette.green : context.palette.muted;
+    return Semantics(
+      selected: active, button: true, label: label,
+      child: Tooltip(
+        message: label, excludeFromSemantics: true,
+        child: InkResponse(
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                AnimatedContainer(
+                  duration: AppMotion.of(context, AppMotion.toggle),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                  decoration: BoxDecoration(
+                    color: fade(color, active ? .13 : 0),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Icon(icon, size: AppSize.navIcon, color: color),
+                ),
+                if (!compact)
+                  Text(label, style: context.type.caption.copyWith(
+                    color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+              ]),
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -189,12 +194,18 @@ class _FadeOnShow extends StatefulWidget {
 
 class _FadeOnShowState extends State<_FadeOnShow> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 180), value: 1);
+      AnimationController(vsync: this, duration: AppMotion.appear, value: 1);
 
   @override
   void didUpdateWidget(_FadeOnShow old) {
     super.didUpdateWidget(old);
-    if (widget.active && !old.active) _c.forward(from: 0);
+    if (widget.active && !old.active) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _c.value = 1;
+      } else {
+        _c.forward(from: 0);
+      }
+    }
   }
 
   @override
