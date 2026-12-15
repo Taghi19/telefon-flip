@@ -12,6 +12,7 @@ import '../metro.dart';
 import '../share.dart';
 import '../ui.dart';
 import 'detail_parts.dart';
+import 'listing_parts.dart';
 
 // ───────────────────────── Axtarış forması ─────────────────────────
 
@@ -651,54 +652,14 @@ class HomeCard extends StatelessWidget {
       if (l.agency != null) Pill('agentlik', color: context.palette.muted),
     ];
     final meta = [l.subtitle, l.dateText].where((e) => e.isNotEmpty).join(' · ');
-    return GestureDetector(
-      onLongPress: () {
-        HapticFeedback.mediumImpact();
-        showHomeShare(context, l);
-      },
-      child: Tilt3D(
-        onTap: () => Navigator.of(context).push(fadeScaleRoute(BinaDetailScreen(listing: l))),
-        child: Glass(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: SizedBox(width: 104, height: 78, child: netImage(l.thumb)),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: Text(l.priceText, style: context.type.priceM)),
-                  CardSaveButton(
-                    listenable: HomeStore.instance,
-                    isSaved: () => HomeStore.instance.isFavorite(l.id),
-                    onToggle: () => HomeStore.instance.toggleFavorite(l),
-                  ),
-                ]),
-                if (l.title.isNotEmpty)
-                  Text(l.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.caption),
-                ],
-                if (tags.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Wrap(spacing: 4, runSpacing: 4, children: [
-                      ...tags.take(3),
-                      if (tags.length > 3) Pill('+${tags.length - 3}', color: context.palette.muted),
-                    ]),
-                  ),
-                if (extra != null) Padding(padding: const EdgeInsets.only(top: 6), child: extra!),
-              ]),
-            ),
-          ]),
-        ),
-      ),
+    return ListingTile(
+      title: l.title.isNotEmpty ? l.title : l.h1 ?? 'bina.az',
+      price: l.priceText, meta: meta, image: l.thumb, flags: tags, extra: extra,
+      onLongPress: () { HapticFeedback.mediumImpact(); showHomeShare(context, l); },
+      onTap: () => Navigator.of(context).push(fadeScaleRoute(BinaDetailScreen(listing: l))),
+      save: CardSaveButton(
+        listenable: HomeStore.instance, isSaved: () => HomeStore.instance.isFavorite(l.id),
+        onToggle: () => HomeStore.instance.toggleFavorite(l)),
     );
   }
 }
@@ -818,40 +779,26 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
         isSaved: () => HomeStore.instance.isFavorite(l.id),
         onToggleSave: () => HomeStore.instance.toggleFavorite(l),
         openLabel: 'bina.az-da aç',
-        openIcon: Icons.call_rounded,
         onOpen: () => _open(l.url),
       ),
-      body: ListView(
-        padding: EdgeInsets.zero,
+      body: SafeArea(bottom: false, child: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.xl),
         children: [
-          DetailGallery(
-            photos: photos,
-            loading: _loading,
+          ListingOverview(
+            title: title.isEmpty ? l.deal.label : title,
+            meta: [l.deal.label, l.subtitle, 'bina.az'].where((s) => s.isNotEmpty).join(' · '),
+            photos: photos, thumb: l.thumb, loading: _loading,
             onOpen: l.photos.isEmpty ? null : (i) => openPhotoViewer(context, l.photos, i),
             actions: [
               SquareIconButton(icon: Icons.ios_share_rounded, label: 'Paylaş', onTap: () => showHomeShare(context, l)),
             ],
+            rows: [
+              ('Elan qiyməti', l.priceText),
+              if (l.perM2 != null) ('1 m²', '≈ ${fmtNum(l.perM2!)} ${l.cur}'),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xl),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // ── Başlıq və qiymət ──
-              FadeSlideIn(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (title.isNotEmpty) Text(title, style: context.type.title),
-                  if (l.subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(l.subtitle, style: context.type.footnote),
-                  ],
-                  const SizedBox(height: AppSpace.md),
-                  Text(l.priceText, style: context.type.priceL),
-                  if (l.perM2 != null) ...[
-                    const SizedBox(height: 2),
-                    Text('1 m² ≈ ${fmtNum(l.perM2!)} ${l.cur}', style: context.type.footnote.copyWith(fontFeatures: AppText.tab)),
-                  ],
-                  const SizedBox(height: AppSpace.md),
-                  Wrap(spacing: 6, runSpacing: 6, children: [
-                    Pill(l.deal.label, color: context.palette.muted, icon: Icons.sell_outlined),
+          const SizedBox(height: AppSpace.md),
+          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
                     if (l.contactType != null)
                       Pill(l.contactType!, color: context.palette.muted, icon: Icons.person_outline_rounded)
                     else if (l.agency != null)
@@ -859,9 +806,7 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
                     if (l.dateText.isNotEmpty) Pill(l.dateText, color: context.palette.muted, icon: Icons.schedule_rounded),
                     if (l.views != null) Pill('${l.views} baxış', color: context.palette.muted, icon: Icons.visibility_outlined),
                     if (l.isVipped) Pill('VIP', color: context.palette.orange),
-                  ]),
-                ]),
-              ),
+          ]),
               if (tiles.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.md),
                 FadeSlideIn(delay: const Duration(milliseconds: 40), child: StatsRow(tiles: tiles)),
@@ -887,19 +832,13 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
               ),
 
               // ── Məlumat ──
-              const SectionHeader('Məlumat'),
-              InfoCard(rows: info),
-
-              // ── Təsvir ──
-              const SectionHeader('Təsvir'),
-              TextCard(
+              DetailSection('Məlumat', Icons.info_outline_rounded, InfoCard(rows: info), expanded: true),
+              DetailSection('Təsvir', Icons.subject_rounded, TextCard(
                 desc.isNotEmpty ? desc : (_loading ? 'Yüklənir...' : '(təsvir yoxdur)'),
                 muted: desc.isEmpty,
-              ),
-            ]),
-          ),
+              )),
         ],
-      ),
+      )),
     );
   }
 }
