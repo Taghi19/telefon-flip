@@ -2,8 +2,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:telefon_flip/ui.dart';
+import 'package:telefon_flip/screens/settings_screen.dart';
 
 void main() {
+  testWidgets('theme picker updates the current route without losing its state', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Appearance.instance.restore();
+    final controller = TextEditingController(text: 'iPhone 15');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(ValueListenableBuilder<ThemeMode>(
+      valueListenable: Appearance.instance,
+      builder: (context, mode, child) => MaterialApp(
+        theme: buildTheme(AppColors.day), darkTheme: buildTheme(AppColors.night),
+        themeMode: mode, home: Scaffold(body: Column(children: [
+          const ThemeChoice(), TextField(controller: controller),
+        ])),
+      ),
+    ));
+    Brightness brightness() => Theme.of(tester.element(find.byType(ThemeChoice))).brightness;
+    expect(brightness(), Brightness.dark);
+    await tester.tap(find.text('İşıqlı'));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+    expect(find.text('iPhone 15'), findsOneWidget);
+    await tester.tap(find.text('Qaranlıq'));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+    expect(tester.takeException(), isNull);
+  });
+
   test('dark default and persistent selection are isolated from filters', () async {
     SharedPreferences.setMockInitialValues({
       'car_filters_v2': 'car', 'bina_filters_v1': 'home', 'filters': 'phone',

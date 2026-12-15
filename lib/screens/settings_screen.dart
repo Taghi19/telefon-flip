@@ -5,6 +5,7 @@ import '../app_lock.dart';
 import '../market_intel.dart';
 import '../settings.dart';
 import '../ui.dart';
+import 'detail_parts.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -110,7 +111,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 40),
           children: [
-            Text('Ayarlar', style: context.type.largeTitle),
+            const TabHeader(icon: Icons.settings_outlined, title: 'Ayarlar',
+              subtitle: 'Görünüş, təhlükəsizlik və xidmətlər'),
+            const SectionHeader('Görünüş'),
+            const ThemeChoice(),
 
             // ── Təhlükəsizlik ──
             SettingsGroup(
@@ -270,15 +274,13 @@ class _BotStatusCard extends StatelessWidget {
                 if (mi.loading)
                   const LoadingMark()
                 else
-                  GestureDetector(
-                    onTap: () {
+                  IconButton(
+                    tooltip: 'Botun vəziyyətini yenilə',
+                    onPressed: () {
                       HapticFeedback.selectionClick();
                       MarketIntel.instance.load(force: true);
                     },
-                    child: Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(Icons.refresh_rounded, size: 20, color: context.palette.muted),
-                    ),
+                    icon: const Icon(Icons.refresh_rounded),
                   ),
               ]),
               const SizedBox(height: 4),
@@ -296,4 +298,67 @@ class _BotStatusCard extends StatelessWidget {
           );
         },
       );
+}
+
+
+/// This choice is independent of the API key/model form and takes effect immediately.
+class ThemeChoice extends StatelessWidget {
+  const ThemeChoice({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: Appearance.instance,
+    builder: (context, current, _) {
+      Widget option(ThemeMode mode, IconData icon, String label) {
+        final active = current == mode;
+        final p = context.palette;
+        final color = active ? p.green : p.muted;
+        return Semantics(
+          selected: active, button: true, inMutuallyExclusiveGroup: true,
+          child: Material(
+            color: active ? fade(color, .12) : p.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              side: BorderSide(color: active ? color : p.border)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () async {
+                if (active) return;
+                HapticFeedback.selectionClick();
+                final saved = await Appearance.instance.select(mode);
+                if (!saved && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Görünüş yadda saxlanmadı. Yenidən cəhd et.')));
+                }
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSize.action),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.md),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(icon, color: color, size: AppSize.icon),
+                    const SizedBox(width: AppSpace.sm),
+                    Flexible(child: Text(label, style: context.type.callout.copyWith(
+                        color: active ? color : p.text, fontWeight: FontWeight.w600))),
+                    if (active) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      Icon(Icons.check_rounded, color: color, size: AppSize.icon),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      final dark = option(ThemeMode.dark, Icons.dark_mode_outlined, 'Qaranlıq');
+      final light = option(ThemeMode.light, Icons.light_mode_outlined, 'İşıqlı');
+      if (context.largeType || MediaQuery.sizeOf(context).width < 350) {
+        return Column(children: [dark, const SizedBox(height: AppSpace.sm), light]);
+      }
+      return Row(children: [
+        Expanded(child: dark), const SizedBox(width: AppSpace.sm), Expanded(child: light),
+      ]);
+    },
+  );
 }
