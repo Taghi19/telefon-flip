@@ -20,22 +20,22 @@ class TabHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: context.palette.green, borderRadius: BorderRadius.circular(8.4)),
-            child: Icon(icon, size: 19, color: context.palette.onGreen),
+            width: AppSize.brand,
+            height: AppSize.brand,
+            decoration: BoxDecoration(color: context.palette.green, borderRadius: BorderRadius.circular(AppRadius.xs)),
+            child: Icon(icon, size: AppSize.icon, color: context.palette.onGreen),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.control),
           Expanded(child: Text(title, style: context.type.title)),
         ]),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
         Text(subtitle, style: context.type.footnote),
       ]);
 }
 
 // ───────────────────────── Filtr siyahısı ─────────────────────────
 
-const filterDivider = Divider(indent: 46);
+const filterDivider = Divider(indent: AppSize.tap);
 
 /// "Marka ........ BMW >" sətri. Basanda seçim pəncərəsi açılır.
 class FilterRow extends StatelessWidget {
@@ -63,23 +63,34 @@ class FilterRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         onTap: enabled ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.lg),
           child: Row(children: [
-            Icon(icon, size: 18, color: context.palette.muted),
-            const SizedBox(width: AppSpace.md),
-            Text(label, style: context.type.callout),
+            Icon(icon, size: AppSize.compactIcon, color: context.palette.muted),
             const SizedBox(width: AppSpace.md),
             Expanded(
-              child: Text(value,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.type.callout.copyWith(
-                    color: accent ? context.palette.green : context.palette.muted,
-                    fontFeatures: AppText.tab,
-                  )),
+              child: LayoutBuilder(builder: (context, bounds) {
+                final stacked = context.largeType || bounds.maxWidth < AppSize.filterPair;
+                final name = Text(label, style: context.type.callout);
+                final info = Text(value,
+                    textAlign: stacked ? TextAlign.start : TextAlign.end,
+                    style: context.type.callout.copyWith(
+                      color: accent ? context.palette.green : context.palette.muted,
+                      fontFeatures: AppText.tab,
+                    ));
+                if (stacked) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    name,
+                    if (value.isNotEmpty) info,
+                  ]);
+                }
+                return Row(children: [
+                  Expanded(child: name),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: info),
+                ]);
+              }),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpace.compact),
             if (onClear != null && enabled)
               Semantics(
                 button: true,
@@ -90,11 +101,12 @@ class FilterRow extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     onClear!();
                   },
-                  child: Icon(Icons.cancel_rounded, size: 18, color: context.palette.faint),
+                  child: SizedBox.square(dimension: AppSize.tap,
+                    child: Icon(Icons.cancel_rounded, size: AppSize.compactIcon, color: context.palette.faint)),
                 ),
               )
             else
-              Icon(Icons.chevron_right_rounded, size: 18, color: context.palette.faint),
+              Icon(Icons.chevron_right_rounded, size: AppSize.compactIcon, color: context.palette.faint),
           ]),
         ),
       );
@@ -117,7 +129,7 @@ class FilterSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.lg, 6, AppSpace.sm, 6),
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.compact, AppSpace.sm, AppSpace.compact),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -182,7 +194,7 @@ Future<T?> showChoiceSheet<T>(
                 ListTile(
                   title: Text(options[i].$2, style: context.type.callout),
                   trailing: options[i].$1 == selected
-                      ? Icon(Icons.check_rounded, color: context.palette.green, size: 20)
+                      ? Icon(Icons.check_rounded, color: context.palette.green, size: AppSize.icon)
                       : null,
                   onTap: () => Navigator.pop(ctx, options[i].$1),
                 ),
@@ -199,10 +211,10 @@ class _SheetHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: Container(
-          width: 36,
-          height: 4,
+          width: AppSize.handle,
+          height: AppSpace.xs,
           margin: const EdgeInsets.only(bottom: AppSpace.md),
-          decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
+          decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(AppRadius.indicator)),
         ),
       );
 }
@@ -250,6 +262,23 @@ Widget chipWrap<T>(Iterable<T> all, bool Function(T) isOn, String Function(T) la
     );
 
 /// Aşağıda sabit "Axtar" düyməsi (+ gedişat).
+class BottomAction extends StatelessWidget {
+  const BottomAction({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.palette.bg1,
+      border: Border(top: BorderSide(color: context.palette.border, width: AppSize.line)),
+    ),
+    child: SafeArea(top: false, child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
+      child: child,
+    )),
+  );
+}
+
 class SearchBarButton extends StatelessWidget {
   const SearchBarButton({
     super.key,
@@ -271,7 +300,7 @@ class SearchBarButton extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.sm),
             child: Glass(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.inset, vertical: AppSpace.control),
               child: Row(children: [
                 const LoadingMark(),
                 const SizedBox(width: AppSpace.md),
@@ -347,7 +376,7 @@ class ResultsHeader extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         Text(title, style: context.type.largeTitle.copyWith(fontFeatures: AppText.tab)),
         if (subtitle != null && subtitle!.isNotEmpty) ...[
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpace.xxs),
           Text(subtitle!, style: context.type.footnote),
         ],
         for (final e in errors)
@@ -370,7 +399,7 @@ class SortControl extends StatelessWidget {
           onTap: onTap,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(label, style: context.type.caption.copyWith(color: context.palette.green)),
-            Icon(Icons.unfold_more_rounded, size: 16, color: context.palette.green),
+            Icon(Icons.unfold_more_rounded, size: AppSize.inlineIcon, color: context.palette.green),
           ]),
         ),
       );
@@ -406,7 +435,7 @@ class CardSaveButton extends StatelessWidget {
         builder: (context, _) => Transform.translate(
           offset: const Offset(6, -6),
           child: HeartButton(
-            size: 20,
+            size: AppSize.icon,
             saved: isSaved(),
             onTap: () async {
               final s = await onToggle();
@@ -500,14 +529,14 @@ class _DetailGalleryState extends State<DetailGallery> {
             right: AppSpace.md,
             bottom: AppSpace.md,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
                 color: fade(AppColors.onPhoto, .9),
                 borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
               child: Text('${_page + 1}/${photos.length}',
                   style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.photo, fontFeatures: AppText.tab)),
+                      fontSize: AppFont.caption, fontWeight: FontWeight.w600, color: AppColors.photo, fontFeatures: AppText.tab)),
             ),
           ),
 
@@ -645,16 +674,16 @@ class QuickVerdictCard extends StatelessWidget {
         borderColor: fade(color, .45),
         child: Row(children: [
           Container(
-            width: 44,
-            height: 44,
+            width: AppSize.badge,
+            height: AppSize.badge,
             decoration: BoxDecoration(color: fade(color, .14), borderRadius: BorderRadius.circular(AppRadius.sm)),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: AppSize.largeIcon),
           ),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: context.type.headline.copyWith(color: color == context.palette.muted ? context.palette.text : color)),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.xxs),
               Text(reason, style: context.type.footnote),
             ]),
           ),
@@ -690,9 +719,9 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 128, child: Text(label, style: context.type.callout.copyWith(color: context.palette.muted))),
+          SizedBox(width: AppSize.keyColumn, child: Text(label, style: context.type.callout.copyWith(color: context.palette.muted))),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Text(value,
@@ -710,7 +739,7 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Glass(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xs),
         child: Column(children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const Divider(height: 1),
@@ -729,9 +758,9 @@ class FlagRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: color, size: 18),
+          Icon(icon, color: color, size: AppSize.compactIcon),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Text(text,
@@ -765,10 +794,10 @@ class AiHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(children: [
         Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(color: fade(context.palette.green, .14), borderRadius: BorderRadius.circular(8)),
-          child: Icon(Icons.auto_awesome_rounded, size: 16, color: context.palette.green),
+          width: AppSize.brand,
+          height: AppSize.brand,
+          decoration: BoxDecoration(color: fade(context.palette.green, .14), borderRadius: BorderRadius.circular(AppRadius.xs)),
+          child: Icon(Icons.auto_awesome_rounded, size: AppSize.inlineIcon, color: context.palette.green),
         ),
         const SizedBox(width: AppSpace.sm + 2),
         Expanded(child: Text('AI məsləhəti', style: context.type.headline)),
@@ -794,7 +823,7 @@ class AiPromptCard extends StatelessWidget {
           if (error != null) ...[
             const SizedBox(height: AppSpace.md),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.error_outline_rounded, size: 16, color: context.palette.red),
+              Icon(Icons.error_outline_rounded, size: AppSize.inlineIcon, color: context.palette.red),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: Text(error!, style: context.type.footnote.copyWith(color: context.palette.red))),
             ]),
@@ -803,7 +832,7 @@ class AiPromptCard extends StatelessWidget {
           GradientButton(
             label: error == null ? 'Analiz et' : 'Yenidən cəhd et',
             icon: Icons.auto_awesome_rounded,
-            height: 46,
+            height: AppSize.tap,
             onTap: onTap,
           ),
         ]),
@@ -821,7 +850,7 @@ class AiLoadingCard extends StatefulWidget {
 
 class _AiLoadingCardState extends State<AiLoadingCard> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+      AnimationController(vsync: this, duration: AppMotion.pulse);
 
   @override
   void dispose() {
@@ -845,7 +874,7 @@ class _AiLoadingCardState extends State<AiLoadingCard> with SingleTickerProvider
         widthFactor: w,
         child: Container(
           height: h,
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: const EdgeInsets.only(bottom: AppSpace.control),
           decoration: BoxDecoration(color: context.palette.cardHi, borderRadius: BorderRadius.circular(AppRadius.xs)),
         ),
       );

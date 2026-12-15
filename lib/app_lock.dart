@@ -132,10 +132,10 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
                       padding: const EdgeInsets.all(AppSpace.xl),
                       child: Column(children: [
                         const Spacer(flex: 3),
-                        const BrandMark(size: 56),
+                        const BrandMark(size: AppSize.lock),
                         const SizedBox(height: AppSpace.lg),
                         Text('Telefon Flip', style: context.type.title),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpace.compact),
                         Text('Tətbiq kilidlidir', style: context.type.footnote),
                         const Spacer(flex: 4),
                         GradientButton(

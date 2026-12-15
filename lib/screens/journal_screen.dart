@@ -26,17 +26,17 @@ Future<void> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
     backgroundColor: Colors.transparent,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => Padding(
-        padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.viewInsetsOf(ctx).bottom + 12),
+        padding: EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, MediaQuery.viewInsetsOf(ctx).bottom + AppSpace.md),
         child: Glass(
           blur: true,
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(deal == null ? 'Yeni alış' : 'Redaktə et',
                   style: context.type.headline),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               TextField(controller: nameC, decoration: const InputDecoration(labelText: 'Nə aldın?')),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.control),
               Row(children: [
                 Expanded(
                   child: TextField(
@@ -45,31 +45,31 @@ Future<void> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
                     decoration: InputDecoration(labelText: 'Alış qiyməti', suffixText: inUsd ? '\$' : '₼'),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 GlowChip(label: '\$', selected: inUsd, onTap: () => setS(() => inUsd = true)),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.compact),
                 GlowChip(label: '₼', selected: !inUsd, onTap: () => setS(() => inUsd = false)),
               ]),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.control),
               TextField(
                 controller: costC,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(
                     labelText: 'Əlavə xərclər (kargo, gömrük, IMEI, təmir)', suffixText: '₼'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.control),
               TextField(
                 controller: sellC,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(labelText: 'Satış qiyməti (satmamısansa boş)', suffixText: '₼'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.control),
               TextField(controller: noteC, decoration: const InputDecoration(labelText: 'Qeyd')),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.inset),
               GradientButton(
                 label: 'Yadda saxla',
                 icon: Icons.check_rounded,
-                height: 50,
+                height: AppSize.action,
                 onTap: () {
                   double n(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
                   if (nameC.text.trim().isEmpty || n(buyC) <= 0) return;
@@ -117,7 +117,6 @@ class _JournalScreenState extends State<JournalScreen> {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       body: ListenableBuilder(
         listenable: Journal.instance,
@@ -125,9 +124,9 @@ class _JournalScreenState extends State<JournalScreen> {
           final j = Journal.instance;
           final list = (_showSold ? j.closed : j.inStock).toList();
           final month = j.profitIn(DateTime.now());
-          return Stack(children: [
-            ListView(
-              padding: EdgeInsets.fromLTRB(16, top + 14, 16, bottom + 180),
+          return Column(children: [
+            Expanded(child: ListView(
+              padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.inset, AppSpace.lg, AppSpace.xl),
               children: [
                 const TabHeader(icon: Icons.receipt_long_outlined, title: 'Jurnal',
                     subtitle: 'Alış, satış və qazanc'),
@@ -159,7 +158,7 @@ class _JournalScreenState extends State<JournalScreen> {
                 ),
                 for (var i = 0; i < list.length; i++)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: AppSpace.control),
                     child: FadeSlideIn(
                       delay: Duration(milliseconds: 40 * (i < 10 ? i : 2)),
                       child: Dismissible(
@@ -167,9 +166,9 @@ class _JournalScreenState extends State<JournalScreen> {
                         direction: DismissDirection.endToStart,
                         background: Container(
                           alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 24),
+                          padding: const EdgeInsets.only(right: AppSpace.xl),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(22),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                             gradient: LinearGradient(colors: [fade(context.palette.red, 0), fade(context.palette.red, .7)]),
                           ),
                           child: const Icon(Icons.delete_rounded, color: AppColors.onPhoto),
@@ -190,11 +189,8 @@ class _JournalScreenState extends State<JournalScreen> {
                     ),
                   ),
               ],
-            ),
-            Positioned(
-              left: 22,
-              right: 22,
-              bottom: bottom + 96,
+            )),
+            BottomAction(
               child: GradientButton(
                 label: 'Alış əlavə et',
                 icon: Icons.add_rounded,
@@ -219,23 +215,23 @@ class _DealCard extends StatelessWidget {
     return Tilt3D(
       onTap: () => openDealSheet(context, deal: d),
       child: Glass(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(AppSpace.inset),
         borderColor: fade(c, .35),
         child: Row(children: [
           Container(
-            width: 44,
-            height: 44,
+            width: AppSize.badge,
+            height: AppSize.badge,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               color: fade(c, .12),
             ),
             child: Icon(p == null ? Icons.inventory_2_rounded : Icons.check_rounded, color: c),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(d.name, style: context.type.headline),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.xxs),
               Text(
                 'Maya ${_m(d.totalCost)}'
                 '${d.sold ? ' · satış ${_m(d.sellAzn!)}' : ''} · ${d.daysHeld} gün'

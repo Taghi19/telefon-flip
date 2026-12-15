@@ -53,28 +53,28 @@ class _CompareTable extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, AppSpace.footer),
         children: [
           Row(children: [
             const GlassBackButton(),
-            const SizedBox(width: 14),
+            const SizedBox(width: AppSpace.inset),
             Expanded(
-              child: GradientText(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+              child: GradientText(title, style: const TextStyle(fontSize: AppFont.title, fontWeight: FontWeight.w900)),
             ),
             if (loading) const LoadingMark(),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.lg),
           if (columns.length < 2)
             Padding(
-              padding: EdgeInsets.only(top: 30),
+              padding: EdgeInsets.only(top: AppSpace.xxl),
               child: Text(
                 'Müqayisə üçün ən az 2 elan seç.\nElanın səhifəsində ⇄ düyməsinə toxun.',
-                style: TextStyle(color: context.palette.muted, height: 1.4),
+                style: TextStyle(color: context.palette.muted, height: AppFont.leading),
               ),
             ),
           if (columns.isNotEmpty)
             Glass(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AppSpace.control),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -85,14 +85,14 @@ class _CompareTable extends StatelessWidget {
                       SizedBox(
                         width: _colW,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Stack(children: [
                               GestureDetector(
                                 onTap: c.onOpen,
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: SizedBox(width: _colW - 10, height: 92, child: netImage(c.thumb)),
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                                  child: SizedBox(width: _colW - 10, height: AppSize.compareImage, child: netImage(c.thumb)),
                                 ),
                               ),
                               Positioned(
@@ -104,31 +104,31 @@ class _CompareTable extends StatelessWidget {
                                     c.onRemove();
                                   },
                                   child: Container(
-                                    padding: const EdgeInsets.all(3),
+                                    padding: const EdgeInsets.all(AppSpace.xs),
                                     decoration: const BoxDecoration(color: AppColors.scrim, shape: BoxShape.circle),
-                                    child: const Icon(Icons.close_rounded, size: 16, color: AppColors.onPhoto),
+                                    child: const Icon(Icons.close_rounded, size: AppSize.inlineIcon, color: AppColors.onPhoto),
                                   ),
                                 ),
                               ),
                             ]),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpace.compact),
                             Text(c.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppFont.footnote)),
                           ]),
                         ),
                       ),
                   ]),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpace.sm),
                   for (var r = 0; r < rows.length; r++) _row(context, rows[r], r.isEven),
                 ]),
               ),
             ),
           if (columns.length >= 2)
             Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Text('Yaşıl — həmin sətirdə ən yaxşısı', style: TextStyle(color: context.palette.muted, fontSize: 12)),
+              padding: EdgeInsets.only(top: AppSpace.control),
+              child: Text('Yaşıl — həmin sətirdə ən yaxşısı', style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
             ),
         ],
       ),
@@ -139,24 +139,24 @@ class _CompareTable extends StatelessWidget {
     final best = row.bestIndex;
     return Container(
       color: shaded ? fade(context.palette.text, .04) : null,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
           width: _labelW,
           child: Padding(
-            padding: const EdgeInsets.only(left: 4, right: 6),
-            child: Text(row.label, style: TextStyle(color: context.palette.muted, fontSize: 12.5)),
+            padding: const EdgeInsets.only(left: AppSpace.xs, right: AppSpace.compact),
+            child: Text(row.label, style: TextStyle(color: context.palette.muted, fontSize: AppFont.footnote)),
           ),
         ),
         for (var i = 0; i < row.cells.length; i++)
           SizedBox(
             width: _colW,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
               child: Text(
                 row.cells[i].isEmpty ? '—' : row.cells[i],
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFont.footnote,
                   fontWeight: best == i ? FontWeight.w800 : FontWeight.w500,
                   color: best == i ? context.palette.green : context.palette.text,
                 ),

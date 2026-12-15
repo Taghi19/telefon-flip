@@ -168,7 +168,7 @@ class _NavItem extends StatelessWidget {
                     color: fade(color, active ? .13 : 0),
                     borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  child: Icon(icon, size: 22, color: color),
+                  child: Icon(icon, size: AppSize.navIcon, color: color),
                 ),
                 if (!compact)
                   Text(label, style: context.type.caption.copyWith(

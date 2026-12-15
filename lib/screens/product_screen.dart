@@ -130,10 +130,10 @@ class _ProductScreenState extends State<ProductScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Center(
                 child: Container(
-                  width: 36,
-                  height: 4,
+                  width: AppSize.handle,
+                  height: AppSpace.xs,
                   margin: const EdgeInsets.only(bottom: AppSpace.md),
-                  decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(AppRadius.indicator)),
                 ),
               ),
               Text(title, style: context.type.headline),
@@ -210,7 +210,7 @@ class _ProductScreenState extends State<ProductScreen> {
               if (s != _Sort.values.first) const Divider(indent: AppSpace.lg),
               ListTile(
                 title: Text(_sortNames[s]!, style: context.type.callout),
-                trailing: s == _sort ? Icon(Icons.check_rounded, color: context.palette.green, size: 20) : null,
+                trailing: s == _sort ? Icon(Icons.check_rounded, color: context.palette.green, size: AppSize.icon) : null,
                 onTap: () {
                   Navigator.pop(ctx);
                   _toggle(() => _sort = s);
@@ -285,13 +285,13 @@ class _ProductScreenState extends State<ProductScreen> {
         onSubmitted: (_) => _search(),
         decoration: InputDecoration(
           hintText: 'Məs. AirPods Pro 3, PS5, Dyson...',
-          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+          prefixIcon: const Icon(Icons.search_rounded, size: AppSize.icon),
           suffixIcon: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _ctl,
             builder: (context, v, _) => v.text.isEmpty
                 ? const SizedBox.shrink()
                 : IconButton(
-                    icon: Icon(Icons.arrow_forward_rounded, size: 20, color: context.palette.green),
+                    icon: Icon(Icons.arrow_forward_rounded, size: AppSize.icon, color: context.palette.green),
                     onPressed: _search,
                   ),
           ),
@@ -305,13 +305,13 @@ class _ProductScreenState extends State<ProductScreen> {
             padding: EdgeInsets.zero,
             child: Column(children: [
               for (var i = 0; i < _recent.length; i++) ...[
-                if (i > 0) const Divider(indent: 44),
+                if (i > 0) const Divider(indent: AppSize.badge),
                 InkWell(
                   onTap: () => _search(_recent[i]),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.lg, 12, AppSpace.sm, 12),
+                    padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.sm, AppSpace.md),
                     child: Row(children: [
-                      Icon(Icons.history_rounded, size: 18, color: context.palette.muted),
+                      Icon(Icons.history_rounded, size: AppSize.compactIcon, color: context.palette.muted),
                       const SizedBox(width: AppSpace.md),
                       Expanded(child: Text(_recent[i], style: context.type.callout)),
                       GestureDetector(
@@ -320,8 +320,8 @@ class _ProductScreenState extends State<ProductScreen> {
                           if (mounted) setState(() => _recent = r);
                         },
                         child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(Icons.close_rounded, size: 16, color: context.palette.faint),
+                          padding: EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                          child: Icon(Icons.close_rounded, size: AppSize.inlineIcon, color: context.palette.faint),
                         ),
                       ),
                     ]),
@@ -332,7 +332,7 @@ class _ProductScreenState extends State<ProductScreen> {
           ),
         ],
         const SectionHeader('Nümunə'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
           for (final e in _examples) GlowChip(label: e, selected: false, onTap: () => _search(e)),
         ]),
         const SizedBox(height: AppSpace.xl),
@@ -372,7 +372,7 @@ class _StatsCard extends StatelessWidget {
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(query, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.footnote),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpace.xxs),
         Text('~${_p(s.median)}', style: context.type.priceL),
         Text('orta hesab ${_p(s.mean)} · ${s.count} elan əsasında',
             style: context.type.footnote.copyWith(fontFeatures: AppText.tab)),
@@ -406,24 +406,24 @@ class _Histogram extends StatelessWidget {
     final peak = h.fold<int>(1, (a, b) => b > a ? b : a);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
-        height: 64,
+        height: AppSize.chart,
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           for (var i = 0; i < h.length; i++)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
                 child: Container(
                   height: h[i] == 0 ? 2 : 6 + 58 * h[i] / peak,
                   decoration: BoxDecoration(
                     color: i == stats.medianBucket ? context.palette.green : context.palette.cardHi,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.indicator)),
                   ),
                 ),
               ),
             ),
         ]),
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: AppSpace.compact),
       Row(children: [
         Text('${stats.histFrom.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
         const Spacer(),

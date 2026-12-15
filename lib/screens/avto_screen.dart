@@ -197,7 +197,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
       'Bazardan ucuzluq',
       (ss) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(f.minDiscount == 0 ? 'Hamısı' : '≥ ${f.minDiscount}%', style: context.type.priceL),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
         Text('Elan bazar ortasından ən azı bu qədər ucuz olmalıdır.', style: context.type.footnote),
         Slider(
           value: f.minDiscount.toDouble(),
@@ -239,9 +239,9 @@ class _AvtoScreenState extends State<AvtoScreen> {
     return Scaffold(
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
-        child: Stack(children: [
-          ListView(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 120),
+        child: Column(children: [
+          Expanded(child: ListView(
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, AppSpace.xl),
             children: [
               const TabHeader(
                 icon: Icons.directions_car_filled_rounded,
@@ -413,13 +413,10 @@ class _AvtoScreenState extends State<AvtoScreen> {
                 ]),
               ),
             ],
-          ),
+          )),
 
           // ── Axtar düyməsi ──
-          Positioned(
-            left: AppSpace.lg,
-            right: AppSpace.lg,
-            bottom: pad.bottom + AppSpace.md,
+          BottomAction(
             child: SearchBarButton(
               label: 'Maşın axtar',
               icon: Icons.search_rounded,
@@ -468,10 +465,10 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
       child: Column(children: [
         Center(
           child: Container(
-            width: 36,
-            height: 4,
+            width: AppSize.handle,
+            height: AppSpace.xs,
             margin: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.md),
-            decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(AppRadius.indicator)),
           ),
         ),
         Padding(
@@ -486,7 +483,7 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
           child: TextField(
             decoration: const InputDecoration(
               hintText: 'Axtar...',
-              prefixIcon: Icon(Icons.search_rounded, size: 20),
+              prefixIcon: Icon(Icons.search_rounded, size: AppSize.icon),
             ),
             onChanged: (v) => setState(() => _q = v.trim()),
           ),
@@ -500,7 +497,7 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
               if (multi == null) {
                 return ListTile(
                   title: Text(widget.label(it), style: context.type.callout),
-                  trailing: Icon(Icons.chevron_right_rounded, size: 18, color: context.palette.faint),
+                  trailing: Icon(Icons.chevron_right_rounded, size: AppSize.compactIcon, color: context.palette.faint),
                   onTap: () => Navigator.pop(context, it),
                 );
               }
@@ -565,7 +562,7 @@ class _AvtoResultsScreenState extends State<AvtoResultsScreen> {
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: ListView.builder(
-        padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, AppSpace.footer),
         itemCount: items.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
@@ -631,7 +628,7 @@ class CarListScreen extends StatelessWidget {
           final fav = st.favorites;
           final cars = favorites ? fav.map((e) => e.car).toList() : st.recent;
           return ListView.builder(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, AppSpace.footer),
             itemCount: cars.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {

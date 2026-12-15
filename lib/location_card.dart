@@ -48,7 +48,7 @@ class LocationCard extends StatelessWidget {
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
               child: SizedBox(
-                height: 170,
+                height: AppSize.map,
                 child: Stack(children: [
                   // Xəritə yalnız göstərmək üçündür — toxunanda Google Maps açılır
                   IgnorePointer(
@@ -68,10 +68,10 @@ class LocationCard extends StatelessWidget {
                         MarkerLayer(markers: [
                           Marker(
                             point: LatLng(lat!, lng!),
-                            width: 40,
-                            height: 40,
+                            width: AppSize.marker,
+                            height: AppSize.marker,
                             alignment: Alignment.topCenter,
-                            child: Icon(Icons.location_on_rounded, size: 40, color: context.palette.green),
+                            child: Icon(Icons.location_on_rounded, size: AppSize.marker, color: context.palette.green),
                           ),
                         ]),
                       ],
@@ -81,7 +81,7 @@ class LocationCard extends StatelessWidget {
                     right: 6,
                     bottom: 4,
                     child: Text('© OpenStreetMap © CARTO',
-                        style: TextStyle(fontSize: 9, color: fade(context.palette.text, .55))),
+                        style: TextStyle(fontSize: AppFont.caption, color: fade(context.palette.text, .55))),
                   ),
                 ]),
               ),
@@ -92,7 +92,7 @@ class LocationCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.lg),
             child: Row(children: [
-              Icon(Icons.place_outlined, size: 20, color: context.palette.muted),
+              Icon(Icons.place_outlined, size: AppSize.icon, color: context.palette.muted),
               const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -109,16 +109,16 @@ class LocationCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.sm),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.control, vertical: AppSpace.sm),
                 decoration: BoxDecoration(
                   color: fade(context.palette.green, .14),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.map_outlined, size: 16, color: context.palette.green),
-                  SizedBox(width: 6),
+                  Icon(Icons.map_outlined, size: AppSize.inlineIcon, color: context.palette.green),
+                  SizedBox(width: AppSpace.compact),
                   Text('Xəritədə aç',
-                      style: TextStyle(color: context.palette.green, fontWeight: FontWeight.w600, fontSize: 13)),
+                      style: TextStyle(color: context.palette.green, fontWeight: FontWeight.w600, fontSize: AppFont.footnote)),
                 ]),
               ),
             ]),

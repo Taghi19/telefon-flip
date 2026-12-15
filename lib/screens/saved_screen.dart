@@ -50,7 +50,7 @@ class PhoneSavedScreen extends StatelessWidget {
           final items = Favorites.instance.items;
           final drops = items.where((e) => e.listing.price < e.savedPrice).length;
           return ListView.builder(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + 40),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + AppSpace.footer),
             itemCount: items.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {
@@ -60,7 +60,7 @@ class PhoneSavedScreen extends StatelessWidget {
                     const GlassBackButton(),
                     const SizedBox(height: AppSpace.md),
                     Text('Saxlanılan', style: context.type.largeTitle),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpace.xxs),
                     Text(
                       items.isEmpty
                           ? 'Telefon elanları'
@@ -94,7 +94,7 @@ class PhoneSavedScreen extends StatelessWidget {
                       color: fade(context.palette.red, .16),
                       borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
-                    child: Icon(Icons.delete_outline_rounded, color: context.palette.red, size: 24),
+                    child: Icon(Icons.delete_outline_rounded, color: context.palette.red, size: AppSize.largeIcon),
                   ),
                   onDismissed: (_) {
                     HapticFeedback.mediumImpact();
@@ -114,8 +114,8 @@ class PhoneSavedScreen extends StatelessWidget {
                     l: it.listing,
                     heroPrefix: 's',
                     extra: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(spacing: 4, runSpacing: 4, children: [
+                      padding: const EdgeInsets.only(top: AppSpace.compact),
+                      child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                         if (diff < 0)
                           Pill('${it.savedPrice} → ${it.listing.price} ₼',
                               color: context.palette.green, icon: Icons.south_rounded)
@@ -156,7 +156,7 @@ class PhoneRecentScreen extends StatelessWidget {
         builder: (context, _) {
           final items = RecentPhones.instance.items;
           return ListView.builder(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + 40),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.sm, AppSpace.lg, pad.bottom + AppSpace.footer),
             itemCount: items.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {

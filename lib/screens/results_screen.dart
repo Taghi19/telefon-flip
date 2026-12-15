@@ -34,7 +34,7 @@ class GlassBackButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.sm),
               border: Border.all(color: context.palette.border, width: .8),
             ),
-            child: Icon(Icons.chevron_left_rounded, size: 24, color: context.palette.text),
+            child: Icon(Icons.chevron_left_rounded, size: AppSize.largeIcon, color: context.palette.text),
           ),
         ),
       );
@@ -51,7 +51,7 @@ class ResultsScreen extends StatelessWidget {
     final cheap = items.where((l) => (l.discount ?? 0) >= .15).length;
     return Scaffold(
       body: ListView.builder(
-        padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, AppSpace.footer),
         itemCount: items.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
@@ -61,7 +61,7 @@ class ResultsScreen extends StatelessWidget {
                 const GlassBackButton(),
                 const SizedBox(height: AppSpace.md),
                 Text('${items.length} elan', style: context.type.largeTitle.copyWith(fontFeatures: AppText.tab)),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.xxs),
                 Text(
                   [
                     '${result.scanned} elan yoxlanıldı',

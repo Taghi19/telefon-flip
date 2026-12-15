@@ -75,7 +75,7 @@ class _InspectorCardState extends State<InspectorCard> {
 
   void _goTo(int i) {
     if (!_pager.hasClients) return;
-    _pager.animateToPage(i, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    _pager.animateToPage(i, duration: AppMotion.page, curve: Curves.easeOutCubic);
   }
 
   @override
@@ -86,11 +86,11 @@ class _InspectorCardState extends State<InspectorCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            Icon(Icons.document_scanner_rounded, color: context.palette.cyan, size: 20),
-            const SizedBox(width: 8),
+            Icon(Icons.document_scanner_rounded, color: context.palette.cyan, size: AppSize.icon),
+            const SizedBox(width: AppSpace.sm),
             const Expanded(
               child: Text('Ekran və hissələr',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: 1.1)),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: AppFont.footnote, letterSpacing: 1.1)),
             ),
             if (rec != null && !_busy)
               GestureDetector(
@@ -98,24 +98,24 @@ class _InspectorCardState extends State<InspectorCard> {
                 child: Pill('Yenidən', color: context.palette.cyan, icon: Icons.refresh_rounded),
               ),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           if (rec == null || _busy)
             GradientButton(
               label: _busy ? 'Hissələr yoxlanılır...' : 'Ekran və hissələri yoxla',
               icon: Icons.center_focus_strong_rounded,
               loading: _busy,
-              height: 52,
+              height: AppSize.action,
               onTap: l.photos.isEmpty ? null : _run,
             ),
           if (l.photos.isEmpty && rec == null)
             Padding(
-              padding: EdgeInsets.only(top: 8),
+              padding: EdgeInsets.only(top: AppSpace.sm),
               child: Text('Şəkillər yüklənəndən sonra yoxlamaq olar.',
-                  style: TextStyle(color: context.palette.muted, fontSize: 12)),
+                  style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
             ),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: AppSpace.control),
               child: Text(_error!, style: TextStyle(color: context.palette.red)),
             ),
           if (rec != null && !_busy) ..._result(rec),
@@ -145,15 +145,15 @@ class _InspectorCardState extends State<InspectorCard> {
     final risk = insp.overallRisk;
     final rc = _riskColor(risk);
     final signs = insp.signs;
-    const h = TextStyle(fontWeight: FontWeight.w700, fontSize: 15);
+    const h = TextStyle(fontWeight: FontWeight.w700, fontSize: AppFont.label);
 
     return [
       // Ümumi risk
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.inset, vertical: AppSpace.control),
         decoration: BoxDecoration(
           color: fade(rc, .14),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: fade(rc, .5)),
         ),
         child: Row(children: [
@@ -167,35 +167,35 @@ class _InspectorCardState extends State<InspectorCard> {
                         : Icons.help_outline_rounded,
             color: rc,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.control),
           Expanded(
-            child: Text(risk.label, style: TextStyle(color: rc, fontWeight: FontWeight.w800, fontSize: 17)),
+            child: Text(risk.label, style: TextStyle(color: rc, fontWeight: FontWeight.w800, fontSize: AppFont.headline)),
           ),
           if (signs.isNotEmpty) Text('${signs.length} əlamət', style: TextStyle(color: context.palette.muted)),
         ]),
       ),
       if (insp.hasUnknownPart) ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         Text('Parts and Service History-də "Unknown Part" var — qəti sübut.',
             style: TextStyle(color: context.palette.red, fontWeight: FontWeight.w700)),
       ],
       if (insp.photoQuality != 'good') ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         Text(
           insp.photoQuality == 'insufficient'
               ? 'Şəkillər qərar vermək üçün yetərli deyil.'
               : 'Bəzi hissələr şəkillərdə görünmür.',
-          style: TextStyle(color: context.palette.orange, fontSize: 13),
+          style: TextStyle(color: context.palette.orange, fontSize: AppFont.footnote),
         ),
       ],
 
       // Şəkillər + dairələr
       if (rec.photos.isNotEmpty) ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: Container(
-            height: 320,
+            height: AppSize.inspection,
             color: AppColors.photo,
             child: Stack(children: [
               PageView.builder(
@@ -216,26 +216,26 @@ class _InspectorCardState extends State<InspectorCard> {
 
       // Aşkarlanan əlamətlər
       if (signs.isNotEmpty) ...[
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpace.inset),
         const Text('Aşkarlanan əlamətlər', style: h),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.compact),
         for (final s in signs)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => _goTo(s.evidence.image),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
-                  padding: const EdgeInsets.only(top: 5),
-                  child: Icon(Icons.circle, size: 9, color: weightColor(s.evidence.weight)),
+                  padding: const EdgeInsets.only(top: AppSpace.xs),
+                  child: Icon(Icons.circle, size: AppSize.dot, color: weightColor(s.evidence.weight)),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(s.evidence.sign),
                     Text('${s.part.title} · şəkil ${s.evidence.image + 1}',
-                        style: TextStyle(color: context.palette.muted, fontSize: 12)),
+                        style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
                   ]),
                 ),
               ]),
@@ -244,43 +244,43 @@ class _InspectorCardState extends State<InspectorCard> {
       ],
 
       // Hissələr
-      const SizedBox(height: 14),
+      const SizedBox(height: AppSpace.inset),
       const Text('Hissələr', style: h),
-      const SizedBox(height: 6),
+      const SizedBox(height: AppSpace.compact),
       for (final c in insp.components)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
           child: Row(children: [
-            Icon(Icons.circle, size: 10, color: _statusColor(c.status)),
-            const SizedBox(width: 8),
+            Icon(Icons.circle, size: AppSize.dot, color: _statusColor(c.status)),
+            const SizedBox(width: AppSpace.sm),
             Expanded(child: Text(c.part.title)),
-            Text(c.status.title, style: TextStyle(color: _statusColor(c.status), fontSize: 12)),
+            Text(c.status.title, style: TextStyle(color: _statusColor(c.status), fontSize: AppFont.caption)),
           ]),
         ),
 
       if (insp.textFlags.isNotEmpty) ...[
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpace.inset),
         const Text('Elan mətnində', style: h),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.compact),
         for (final f in insp.textFlags)
           Text('• $f', style: TextStyle(color: context.palette.orange)),
       ],
 
       if (insp.recommendation.isNotEmpty) ...[
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpace.inset),
         const Text('Tövsiyə', style: h),
-        const SizedBox(height: 6),
-        Text(insp.recommendation, style: const TextStyle(height: 1.4)),
+        const SizedBox(height: AppSpace.compact),
+        Text(insp.recommendation, style: const TextStyle(height: AppFont.leading)),
       ],
 
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpace.lg),
       _VerifySection(rec: rec),
 
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpace.md),
       Text(
         'Bu, şəkillərə əsaslanan ehtimaldır. Orijinallığı yalnız Parts and Service History və ya '
         'telefonu əldə yoxlamaq təsdiqləyir.',
-        style: TextStyle(color: context.palette.muted, fontSize: 11),
+        style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption),
       ),
     ];
   }
@@ -408,34 +408,34 @@ class _VerifySection extends StatelessWidget {
       builder: (context, _) {
         final acc = log.accuracy()[PartKind.display]!;
         return Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpace.md),
           decoration: BoxDecoration(
             color: fade(context.palette.text, .05),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Telefonu yoxladın? Nəticəni qeyd et',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            const SizedBox(height: 4),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: AppFont.callout)),
+            const SizedBox(height: AppSpace.xs),
             Text('AI-nin dəqiqliyini ölçmək və prompt-u düzəltmək üçün.',
-                style: TextStyle(color: context.palette.muted, fontSize: 12)),
-            const SizedBox(height: 8),
+                style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
+            const SizedBox(height: AppSpace.sm),
             for (final p in PartKind.values)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                 child: Row(children: [
-                  Expanded(child: Text(p.title, style: const TextStyle(fontSize: 13))),
+                  Expanded(child: Text(p.title, style: const TextStyle(fontSize: AppFont.footnote))),
                   _chip(context, p, Outcome.original, 'Orijinal', context.palette.green),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.compact),
                   _chip(context, p, Outcome.replaced, 'Dəyişib', context.palette.red),
                 ]),
               ),
             if (acc.total > 0) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.control),
               Text(
                 'Ekran üzrə AI: düz tapdı ${acc.found} · boş həyəcan ${acc.falseAlarm} · '
                 'qaçırdı ${acc.missed} · düz "ok" ${acc.correctOk}',
-                style: TextStyle(color: acc.missed > 0 ? context.palette.orange : context.palette.muted, fontSize: 12),
+                style: TextStyle(color: acc.missed > 0 ? context.palette.orange : context.palette.muted, fontSize: AppFont.caption),
               ),
             ],
           ]),
@@ -453,15 +453,15 @@ class _VerifySection extends StatelessWidget {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.control, vertical: AppSpace.xs),
         decoration: BoxDecoration(
           color: selected ? fade(c, .3) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: selected ? c : fade(context.palette.text, .15)),
         ),
         child: Text(label,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: AppFont.caption,
               color: selected ? c : context.palette.muted,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             )),

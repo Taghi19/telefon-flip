@@ -40,7 +40,41 @@ class AppColors {
   static const telegram = Color(0xFF229ED9);
 }
 
+abstract final class AppFont {
+  static const caption = 12.0;
+  static const footnote = 13.0;
+  static const callout = 14.0;
+  static const label = 15.0;
+  static const body = 16.0;
+  static const headline = 17.0;
+  static const subtitle = 20.0;
+  static const title = 24.0;
+  static const largeTitle = 30.0;
+  static const display = 32.0;
+  static const leading = 1.4;
+}
+
 abstract final class AppSize {
+  static const dot = 8.0;
+  static const smallIcon = 14.0;
+  static const inlineIcon = 16.0;
+  static const compactIcon = 18.0;
+  static const navIcon = 22.0;
+  static const largeIcon = 24.0;
+  static const brand = 28.0;
+  static const handle = 36.0;
+  static const illustration = 36.0;
+  static const marker = 40.0;
+  static const badge = 44.0;
+  static const lock = 56.0;
+  static const chart = 64.0;
+  static const compareImage = 92.0;
+  static const keyColumn = 128.0;
+  static const map = 170.0;
+  static const filterPair = 205.0;
+  static const advice = 260.0;
+  static const inspection = 320.0;
+  static const stroke = 1.5;
   static const tap = 48.0;
   static const icon = 20.0;
   static const thumb = 82.0;
@@ -50,6 +84,8 @@ abstract final class AppSize {
 }
 
 abstract final class AppMotion {
+  static const page = Duration(milliseconds: 350);
+  static const pulse = Duration(milliseconds: 900);
   static const press = Duration(milliseconds: 110);
   static const toggle = Duration(milliseconds: 160);
   static const appear = Duration(milliseconds: 200);
@@ -58,6 +94,8 @@ abstract final class AppMotion {
 }
 
 abstract final class AppRadius {
+  static const indicator = 2.0;
+  static const tiny = 4.0;
   static const xs = 8.0; // teqlər, nişanlar
   static const sm = 12.0; // çiplər, input-lar, kiçik düymələr
   static const md = 18.0; // kartlar, əsas düymə
@@ -65,6 +103,15 @@ abstract final class AppRadius {
 }
 
 class AppSpace {
+  static const xxs = 2.0;
+  static const compact = 6.0;
+  static const control = 10.0;
+  static const inset = 14.0;
+  static const gutter = 20.0;
+  static const section = 28.0;
+  static const footer = 40.0;
+  static const empty = 48.0;
+  static const actions = 120.0;
   static const xs = 4.0;
   static const sm = 8.0;
   static const md = 12.0;
@@ -80,22 +127,22 @@ class AppText {
   static const tab = [FontFeature.tabularFigures()];
 
   TextStyle get largeTitle =>
-      TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -.6, color: colors.text);
-  TextStyle get title => TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.3, color: colors.text);
+      TextStyle(fontSize: AppFont.largeTitle, fontWeight: FontWeight.w700, letterSpacing: -.6, color: colors.text);
+  TextStyle get title => TextStyle(fontSize: AppFont.title, fontWeight: FontWeight.w700, letterSpacing: -.3, color: colors.text);
   TextStyle get headline =>
-      TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -.2, color: colors.text);
-  TextStyle get body => TextStyle(fontSize: 16, height: 1.4, color: colors.text);
-  TextStyle get callout => TextStyle(fontSize: 14, color: colors.text);
-  TextStyle get footnote => TextStyle(fontSize: 13, color: colors.muted);
-  TextStyle get caption => TextStyle(fontSize: 12, color: colors.muted);
+      TextStyle(fontSize: AppFont.headline, fontWeight: FontWeight.w600, letterSpacing: -.2, color: colors.text);
+  TextStyle get body => TextStyle(fontSize: AppFont.body, height: AppFont.leading, color: colors.text);
+  TextStyle get callout => TextStyle(fontSize: AppFont.callout, color: colors.text);
+  TextStyle get footnote => TextStyle(fontSize: AppFont.footnote, color: colors.muted);
+  TextStyle get caption => TextStyle(fontSize: AppFont.caption, color: colors.muted);
   TextStyle get overline =>
-      TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .8, color: colors.muted);
+      TextStyle(fontSize: AppFont.caption, fontWeight: FontWeight.w600, letterSpacing: .8, color: colors.muted);
 
   /// Böyük qiymət (məs. MAX BID)
   TextStyle get priceXL => TextStyle(
-      fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1, fontFeatures: tab, color: colors.text);
+      fontSize: AppFont.display, fontWeight: FontWeight.w700, letterSpacing: -1, fontFeatures: tab, color: colors.text);
   TextStyle get priceL => TextStyle(
-      fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -.5, fontFeatures: tab, color: colors.text);
+      fontSize: AppFont.subtitle, fontWeight: FontWeight.w700, letterSpacing: -.5, fontFeatures: tab, color: colors.text);
   TextStyle get priceM => TextStyle(
-      fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -.2, fontFeatures: tab, color: colors.text);
+      fontSize: AppFont.body, fontWeight: FontWeight.w700, letterSpacing: -.2, fontFeatures: tab, color: colors.text);
 }

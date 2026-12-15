@@ -6,12 +6,14 @@ import 'package:telefon_flip/screens/detail_screen.dart';
 import 'package:telefon_flip/ui.dart';
 
 void main() {
-  for (final palette in [AppColors.day, AppColors.night]) {
-    testWidgets('listing shows verdict and understated prices, dark=${palette.dark}', (tester) async {
+  for (final (palette, scale) in [(AppColors.day, 1.0), (AppColors.night, 1.0), (AppColors.day, 1.6)]) {
+    testWidgets('listing shows verdict and understated prices, dark=${palette.dark}, scale=$scale', (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(375, 812);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final item = Listing(source: Source.lalafo, id: '42', title: 'iPhone 15 Pro',
         price: 960, isShop: false, url: '', description: 'Telefon')..median = 1200;
       await tester.pumpWidget(MaterialApp(theme: buildTheme(palette),

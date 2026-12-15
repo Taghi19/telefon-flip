@@ -281,11 +281,11 @@ class _VerdictCard extends StatelessWidget {
   final VoidCallback? onRetry;
 
   Widget _bullet(BuildContext context, Widget lead, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: AppSpace.compact),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 3), child: lead),
+          Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: lead),
           const SizedBox(width: AppSpace.sm + 2),
-          Expanded(child: Text(text, style: context.type.callout.copyWith(height: 1.4))),
+          Expanded(child: Text(text, style: context.type.callout.copyWith(height: AppFont.leading))),
         ]),
       );
 
@@ -307,21 +307,21 @@ class _VerdictCard extends StatelessWidget {
                 ? null
                 : GestureDetector(
                     onTap: onRetry,
-                    child: Icon(Icons.refresh_rounded, size: 20, color: context.palette.muted),
+                    child: Icon(Icons.refresh_rounded, size: AppSize.icon, color: context.palette.muted),
                   ),
           ),
           const SizedBox(height: AppSpace.md),
           Row(children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.inset, vertical: AppSpace.sm),
               decoration: BoxDecoration(
                 color: fade(color, .16),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, color: color, size: 20),
-                const SizedBox(width: 6),
-                Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 17)),
+                Icon(icon, color: color, size: AppSize.icon),
+                const SizedBox(width: AppSpace.compact),
+                Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: AppFont.headline)),
               ]),
             ),
             const SizedBox(width: AppSpace.md),
@@ -339,17 +339,17 @@ class _VerdictCard extends StatelessWidget {
           Text(v.summary, style: context.type.body),
           if (v.reasons.isNotEmpty) ...[
             const SizedBox(height: AppSpace.md),
-            for (final r in v.reasons) _bullet(context, Icon(Icons.circle, size: 6, color: color), r),
+            for (final r in v.reasons) _bullet(context, Icon(Icons.circle, size: AppSize.dot, color: color), r),
           ],
           if (v.questions.isNotEmpty) ...[
-            const Divider(height: 28),
+            const Divider(height: AppSpace.section),
             Text('SATICIDAN SORUŞ', style: context.type.overline),
             const SizedBox(height: AppSpace.sm),
             for (final q in v.questions)
-              _bullet(context, Icon(Icons.help_outline_rounded, size: 15, color: context.palette.muted), q),
+              _bullet(context, Icon(Icons.help_outline_rounded, size: AppSize.inlineIcon, color: context.palette.muted), q),
           ],
           if (v.sellerMessage != null && v.sellerMessage!.trim().isNotEmpty) ...[
-            const Divider(height: 28),
+            const Divider(height: AppSpace.section),
             Row(children: [
               Expanded(child: Text('SATICIYA MESAJ', style: context.type.overline)),
               GestureDetector(
@@ -369,7 +369,7 @@ class _VerdictCard extends StatelessWidget {
                 color: context.palette.card,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: SelectableText(v.sellerMessage!, style: context.type.callout.copyWith(height: 1.4)),
+              child: SelectableText(v.sellerMessage!, style: context.type.callout.copyWith(height: AppFont.leading)),
             ),
           ],
         ],
@@ -408,24 +408,24 @@ class _ChecklistState extends State<_Checklist> {
             Expanded(child: Text('Almadan əvvəl yoxla', style: context.type.headline)),
             Text('${_done.length}/${_items.length}', style: context.type.footnote.copyWith(fontFeatures: AppText.tab)),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.control),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AppRadius.tiny),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: progress),
-              duration: const Duration(milliseconds: 250),
+              duration: AppMotion.appear,
               curve: Curves.easeOutCubic,
               builder: (context, v, _) => Stack(children: [
-                Container(height: 4, color: context.palette.cardHi),
+                Container(height: AppSpace.xs, color: context.palette.cardHi),
                 FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: v,
-                  child: Container(height: 4, color: context.palette.green),
+                  child: Container(height: AppSpace.xs, color: context.palette.green),
                 ),
               ]),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.compact),
           for (var i = 0; i < _items.length; i++)
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -434,19 +434,19 @@ class _ChecklistState extends State<_Checklist> {
                 setState(() => _done.contains(i) ? _done.remove(i) : _done.add(i));
               },
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                 child: Row(children: [
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 22,
-                    height: 22,
+                    duration: AppMotion.toggle,
+                    width: AppSize.navIcon,
+                    height: AppSize.navIcon,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: _done.contains(i) ? context.palette.green : null,
-                      border: Border.all(color: _done.contains(i) ? context.palette.green : context.palette.faint, width: 1.5),
+                      border: Border.all(color: _done.contains(i) ? context.palette.green : context.palette.faint, width: AppSize.stroke),
                     ),
                     child: _done.contains(i)
-                        ? Icon(Icons.check_rounded, size: 15, color: context.palette.onGreen)
+                        ? Icon(Icons.check_rounded, size: AppSize.inlineIcon, color: context.palette.onGreen)
                         : null,
                   ),
                   const SizedBox(width: AppSpace.md),

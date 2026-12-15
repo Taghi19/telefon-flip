@@ -114,15 +114,15 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.insights_rounded, color: context.palette.cyan, size: 20),
-          const SizedBox(width: 8),
+          Icon(Icons.insights_rounded, color: context.palette.cyan, size: AppSize.icon),
+          const SizedBox(width: AppSpace.sm),
           const Expanded(
-            child: Text('Bazar kəşfiyyatı', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            child: Text('Bazar kəşfiyyatı', style: TextStyle(fontWeight: FontWeight.w700, fontSize: AppFont.label)),
           ),
           if (updated != null)
-            Text(_ago(updated), style: TextStyle(color: context.palette.muted, fontSize: 11)),
+            Text(_ago(updated), style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
         ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         if (rows.isNotEmpty)
           ...rows
         else
@@ -132,7 +132,7 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
                 : (mi.bootstrapped
                     ? 'Bu model üçün hələ kifayət qədər məlumat yoxdur. Bot işlədikcə toplanır.'
                     : 'Bot ilk tam skanı edir — siqnallar bir neçə gündən sonra görünəcək.'),
-            style: TextStyle(color: context.palette.muted, fontSize: 13),
+            style: TextStyle(color: context.palette.muted, fontSize: AppFont.footnote),
           ),
       ]),
     );
@@ -141,24 +141,24 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
   Widget _row(IconData icon, Color c, String title, String? sub,
           {Widget? trailing, bool strong = false, String? note}) =>
       Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: fade(c, .16), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 16, color: c),
+            padding: const EdgeInsets.all(AppSpace.compact),
+            decoration: BoxDecoration(color: fade(c, .16), borderRadius: BorderRadius.circular(AppRadius.sm)),
+            child: Icon(icon, size: AppSize.inlineIcon, color: c),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.control),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   style: TextStyle(
                       fontWeight: strong ? FontWeight.w800 : FontWeight.w600, color: strong ? c : context.palette.text)),
-              if (sub != null) Text(sub, style: TextStyle(color: context.palette.muted, fontSize: 12)),
+              if (sub != null) Text(sub, style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
               if (note != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(note, style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
+                  padding: const EdgeInsets.only(top: AppSpace.xxs),
+                  child: Text(note, style: TextStyle(color: c, fontSize: AppFont.caption, fontWeight: FontWeight.w600)),
                 ),
             ]),
           ),
@@ -190,8 +190,8 @@ class MarketPills extends StatelessWidget {
           ];
           if (pills.isEmpty) return const SizedBox.shrink();
           return Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Wrap(spacing: 4, runSpacing: 4, children: pills),
+            padding: const EdgeInsets.only(top: AppSpace.compact),
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: pills),
           );
         },
       );

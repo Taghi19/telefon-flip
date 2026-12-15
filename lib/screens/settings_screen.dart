@@ -89,15 +89,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _rowTitle(IconData icon, String title, {String? sub, Widget? trailing}) => Padding(
         padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.md, AppSpace.md),
         child: Row(children: [
-          Icon(icon, size: 20, color: context.palette.muted),
+          Icon(icon, size: AppSize.icon, color: context.palette.muted),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: context.type.callout),
-              if (sub != null) ...[const SizedBox(height: 2), Text(sub, style: context.type.caption)],
+              if (sub != null) ...[const SizedBox(height: AppSpace.xxs), Text(sub, style: context.type.caption)],
+              if (trailing != null && context.largeType) ...[
+                const SizedBox(height: AppSpace.sm), trailing,
+              ],
             ]),
           ),
-          if (trailing != null) trailing,
+          if (trailing != null && !context.largeType) trailing,
         ]),
       );
 
@@ -109,7 +112,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onTap: () => FocusScope.of(context).unfocus(),
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 40),
+          padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + AppSpace.footer),
           children: [
             const TabHeader(icon: Icons.settings_outlined, title: 'Ayarlar',
               subtitle: 'Görünüş, təhlükəsizlik və xidmətlər'),
@@ -119,11 +122,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // ── Təhlükəsizlik ──
             SettingsGroup(
               title: 'Təhlükəsizlik',
-              footer: 'Açıq olanda tətbiq açılanda və 30 saniyədən çox arxa fonda qalanda kimlik soruşulur.',
+              footer: 'Kilid aktivdirsə, tətbiqi açanda və 30 saniyədən çox fasilədən sonra geri qayıdanda kimliyin təsdiqi tələb olunur.',
               children: [
                 _rowTitle(
                   _lockMethod == 'Face ID' ? Icons.face_rounded : Icons.lock_outline_rounded,
-                  '$_lockMethod ilə kilid',
+                  _lockMethod == 'kod' ? 'Kod ilə kilid' : '$_lockMethod ilə kilid',
                   sub: _lockAvailable ? null : 'Telefonda Face ID / kod qurulmayıb',
                   trailing: Switch.adaptive(
                     value: _lock,
@@ -157,8 +160,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       obscureText: true,
                       autocorrect: false,
                       decoration: InputDecoration(
-                        labelText: _hasKey ? 'Yeni açar (dəyişmək üçün)' : 'API açarı (sk-ant-...)',
-                        prefixIcon: const Icon(Icons.key_rounded, size: 18),
+                        labelText: _hasKey ? 'Yeni açar (dəyişmək üçün)' : 'API açarı',
+                        prefixIcon: const Icon(Icons.key_rounded, size: AppSize.compactIcon),
                       ),
                     ),
                     const SizedBox(height: AppSpace.sm),
@@ -167,8 +170,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       autocorrect: false,
                       decoration: const InputDecoration(
                         labelText: 'Model',
+                        helperMaxLines: 4,
                         helperText: 'claude-sonnet-5-5 — sürətli · claude-opus-5-5 — daha dəqiq',
-                        prefixIcon: Icon(Icons.memory_rounded, size: 18),
+                        prefixIcon: Icon(Icons.memory_rounded, size: AppSize.compactIcon),
                       ),
                     ),
                   ]),
@@ -209,7 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // ── Haqqında ──
             SettingsGroup(
               title: 'Haqqında',
-              footer: 'Elanlar birbaşa telefondan çəkilir, server yoxdur. '
+              footer: 'Tətbiq elanları birbaşa saytlardan alır. '
                   'Hər AI yoxlaması Claude API hesabından kiçik məbləğ çıxır.',
               children: [
                 _rowTitle(Icons.info_outline_rounded, 'Versiya',
@@ -249,7 +253,7 @@ class _BotStatusCard extends StatelessWidget {
           if (age == null) {
             c = context.palette.faint;
             state = 'Məlumat yoxdur';
-            hint = mi.error ?? 'Bot hələ heç nə dərc etməyib';
+            hint = mi.error == null ? 'Bot hələ heç nə dərc etməyib' : 'Məlumatı almaq mümkün olmadı. Yenidən yoxla.';
           } else if (age <= const Duration(minutes: 35)) {
             c = context.palette.green;
             state = 'İşləyir';
@@ -267,10 +271,9 @@ class _BotStatusCard extends StatelessWidget {
             borderColor: age != null && age > const Duration(hours: 2) ? fade(context.palette.red, .35) : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                Container(width: AppSpace.sm, height: AppSpace.sm, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
                 const SizedBox(width: AppSpace.sm),
-                Text(state, style: context.type.headline.copyWith(color: age == null ? context.palette.muted : c)),
-                const Spacer(),
+                Expanded(child: Text(state, style: context.type.headline.copyWith(color: age == null ? context.palette.muted : c))),
                 if (mi.loading)
                   const LoadingMark()
                 else
@@ -283,12 +286,12 @@ class _BotStatusCard extends StatelessWidget {
                     icon: const Icon(Icons.refresh_rounded),
                   ),
               ]),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpace.xs),
               Text(hint, style: context.type.footnote),
               if (upd != null) ...[
                 const SizedBox(height: AppSpace.md),
                 const Divider(),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 KeyValueRow('Sonuncu yenilənmə', _ago(upd)),
                 KeyValueRow('Modellər', '${mi.modelCount}'),
                 KeyValueRow('Siqnallı elanlar', '${mi.signalCount}'),

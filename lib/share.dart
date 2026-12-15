@@ -21,8 +21,8 @@ Future<void> showShareSheet(
 
   Widget tile(IconData icon, Color c, String label, VoidCallback onTap) => ListTile(
         leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: fade(c, .18), borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(color: fade(c, .18), borderRadius: BorderRadius.circular(AppRadius.sm)),
           child: Icon(icon, color: c),
         ),
         title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -35,11 +35,11 @@ Future<void> showShareSheet(
     builder: (sheet) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-          child: Text(title, maxLines: 2, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.lg, AppSpace.gutter, AppSpace.xs),
+          child: Text(title, maxLines: 2, style: const TextStyle(fontSize: AppFont.headline, fontWeight: FontWeight.w800)),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, AppSpace.sm),
           child: Text(subtitle, style: TextStyle(color: context.palette.muted)),
         ),
         tile(Icons.chat_rounded, AppColors.whatsapp, 'WhatsApp',
@@ -56,7 +56,7 @@ Future<void> showShareSheet(
           Navigator.pop(sheet);
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı')));
         }),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
       ]),
     ),
   );

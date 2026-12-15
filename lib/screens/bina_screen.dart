@@ -221,9 +221,9 @@ class _BinaScreenState extends State<BinaScreen> {
     return Scaffold(
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
-        child: Stack(children: [
-          ListView(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 110),
+        child: Column(children: [
+          Expanded(child: ListView(
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, AppSpace.xl),
             children: [
               const TabHeader(
                 icon: Icons.apartment_rounded,
@@ -334,13 +334,10 @@ class _BinaScreenState extends State<BinaScreen> {
                 ]),
               ),
             ],
-          ),
+          )),
 
           // ── Axtar düyməsi ──
-          Positioned(
-            left: AppSpace.lg,
-            right: AppSpace.lg,
-            bottom: pad.bottom + AppSpace.md,
+          BottomAction(
             child: SearchBarButton(label: 'Elan axtar', onTap: _search),
           ),
         ]),
@@ -378,10 +375,10 @@ class _PickerState<T> extends State<_Picker<T>> {
       child: Column(children: [
         Center(
           child: Container(
-            width: 36,
-            height: 4,
+            width: AppSize.handle,
+            height: AppSpace.xs,
             margin: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.md),
-            decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(AppRadius.indicator)),
           ),
         ),
         Padding(
@@ -396,7 +393,7 @@ class _PickerState<T> extends State<_Picker<T>> {
           child: TextField(
             decoration: const InputDecoration(
               hintText: 'Axtar...',
-              prefixIcon: Icon(Icons.search_rounded, size: 20),
+              prefixIcon: Icon(Icons.search_rounded, size: AppSize.icon),
             ),
             onChanged: (v) => setState(() => _q = v.trim()),
           ),
@@ -410,14 +407,14 @@ class _PickerState<T> extends State<_Picker<T>> {
               final g = widget.group?.call(it);
               final header = g != null && (i == 0 || widget.group!(items[i - 1]) != g)
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(AppSpace.lg, 14, AppSpace.lg, 4),
+                      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.inset, AppSpace.lg, AppSpace.xs),
                       child: Text(g.toUpperCase(), style: context.type.overline),
                     )
                   : null;
               final Widget tile = multi == null
                   ? ListTile(
                       title: Text(widget.label(it), style: context.type.callout),
-                      trailing: Icon(Icons.chevron_right_rounded, size: 18, color: context.palette.faint),
+                      trailing: Icon(Icons.chevron_right_rounded, size: AppSize.compactIcon, color: context.palette.faint),
                       onTap: () => Navigator.pop(context, it),
                     )
                   : CheckboxListTile(
@@ -533,7 +530,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
         child: ListView.builder(
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
+          padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, AppSpace.footer),
           itemCount: _items.length + 2,
           itemBuilder: (context, i) {
             if (i == 0) {
@@ -553,7 +550,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
                 );
               }
               if (_loading) {
-                return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+                return const LoadingRows(count: 2);
               }
               if (_items.isEmpty) {
                 return const EmptyState(
@@ -562,7 +559,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
                   message: 'Filtrləri genişləndir: başqa rayon, geniş qiymət və ya sahə aralığı.',
                 );
               }
-              return const SizedBox(height: 20);
+              return const SizedBox(height: AppSpace.gutter);
             }
             final l = _items[i - 1];
             return Padding(
@@ -592,7 +589,7 @@ class HomeListScreen extends StatelessWidget {
           final st = HomeStore.instance;
           final list = favorites ? st.favorites : st.recent;
           return ListView.builder(
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 40),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, AppSpace.footer),
             itemCount: list.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {
@@ -715,21 +712,21 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
     final near = nearestMetro(l.lat!, l.lng!);
     if (near.isEmpty) return null;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.compact),
       child: Column(children: [
         for (final m in near)
           InkWell(
             onTap: () => _open(m.walkUrl(l.lat!, l.lng!)),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.lg, 8, AppSpace.lg, 8),
+              padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.sm),
               child: Row(children: [
                 Container(
-                  width: 20,
-                  height: 20,
+                  width: AppSpace.gutter,
+                  height: AppSpace.gutter,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: context.palette.red, borderRadius: BorderRadius.circular(5)),
+                  decoration: BoxDecoration(color: context.palette.red, borderRadius: BorderRadius.circular(AppRadius.tiny)),
                   child: const Text('M',
-                      style: TextStyle(color: AppColors.onPhoto, fontWeight: FontWeight.w800, fontSize: 11, height: 1)),
+                      style: TextStyle(color: AppColors.onPhoto, fontWeight: FontWeight.w800, fontSize: AppFont.caption, height: 1)),
                 ),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
@@ -743,9 +740,9 @@ class _BinaDetailScreenState extends State<BinaDetailScreen> {
                     fontFeatures: AppText.tab,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
                 Icon(m.walkable ? Icons.directions_walk_rounded : Icons.directions_bus_outlined,
-                    size: 16, color: context.palette.faint),
+                    size: AppSize.inlineIcon, color: context.palette.faint),
               ]),
             ),
           ),

@@ -222,7 +222,7 @@ class _SearchScreenState extends State<SearchScreen> {
       'Bazardan ucuzluq',
       (ss) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(f.minDiscount == 0 ? 'Hamısı' : '≥ ${f.minDiscount}%', style: context.type.priceL),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
         Text('Elan bazar ortasından ən azı bu qədər ucuz olmalıdır.', style: context.type.footnote),
         Slider(
           value: f.minDiscount.toDouble(),
@@ -280,15 +280,15 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(
                     f.sources.contains(s) ? Icons.check_circle_rounded : Icons.circle_outlined,
-                    size: 16,
+                    size: AppSize.inlineIcon,
                     color: f.sources.contains(s) ? context.palette.green : context.palette.faint,
                   ),
-                  const SizedBox(width: 6),
-                  Text(s.label,
-                      style: TextStyle(
+                  const SizedBox(width: AppSpace.compact),
+                  Flexible(child: Text(s.label, textAlign: TextAlign.center,
+                      style: context.type.callout.copyWith(
                         fontWeight: FontWeight.w600,
                         color: f.sources.contains(s) ? context.palette.text : context.palette.muted,
-                      )),
+                      ))),
                 ]),
               ),
             ),
@@ -307,10 +307,10 @@ class _SearchScreenState extends State<SearchScreen> {
     return Scaffold(
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
-        child: Stack(children: [
-          ListView(
+        child: Column(children: [
+          Expanded(child: ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 110),
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, AppSpace.xl),
             children: [
               const TabHeader(
                 icon: Icons.swap_vert_rounded, title: 'Telefon Flip',
@@ -358,13 +358,13 @@ class _SearchScreenState extends State<SearchScreen> {
                 onSubmitted: (_) => _search(),
                 decoration: InputDecoration(
                   hintText: 'Açar söz: zavod, qutusu, 100%...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  prefixIcon: const Icon(Icons.search_rounded, size: AppSize.icon),
                   suffixIcon: ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _kwCtl,
                     builder: (context, v, _) => v.text.isEmpty
                         ? const SizedBox.shrink()
                         : IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18),
+                            icon: const Icon(Icons.close_rounded, size: AppSize.compactIcon),
                             onPressed: _kwCtl.clear,
                           ),
                   ),
@@ -379,17 +379,17 @@ class _SearchScreenState extends State<SearchScreen> {
                 padding: EdgeInsets.zero,
                 child: Column(children: [
                   _row(Icons.phone_iphone_rounded, 'Model', _sumGens(f), _editGens),
-                  const Divider(indent: 46),
+                  const Divider(indent: AppSize.tap),
                   _row(Icons.layers_outlined, 'Növ', _sumVariants(f), _editVariants),
-                  const Divider(indent: 46),
+                  const Divider(indent: AppSize.tap),
                   _row(Icons.sd_storage_outlined, 'Yaddaş', _sumStorage(f), _editStorage),
-                  const Divider(indent: 46),
+                  const Divider(indent: AppSize.tap),
                   _row(Icons.payments_outlined, 'Qiymət', _sumPrice(), _editPrice),
-                  const Divider(indent: 46),
+                  const Divider(indent: AppSize.tap),
                   _row(Icons.trending_down_rounded, 'Bazardan ucuz',
                       f.minDiscount == 0 ? 'Hamısı' : '≥ ${f.minDiscount}%', _editDiscount,
                       accent: f.minDiscount > 0),
-                  const Divider(indent: 46),
+                  const Divider(indent: AppSize.tap),
                   _row(Icons.schedule_rounded, 'Elanın yaşı', _ages[f.maxAgeHours] ?? 'Hamısı', _editAge),
                 ]),
               ),
@@ -406,10 +406,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 ]),
               ),
             ],
-          ),
+          )),
 
-          Positioned(
-            left: AppSpace.lg, right: AppSpace.lg, bottom: pad.bottom + AppSpace.md,
+          BottomAction(
             child: SearchBarButton(label: 'Axtar', onTap: _search, busy: _busy, progress: _progress),
           ),
         ]),

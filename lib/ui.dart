@@ -44,7 +44,7 @@ ThemeData buildTheme(AppColors colors) {
     dividerColor: colors.border,
     dividerTheme: DividerThemeData(color: colors.border, thickness: .6, space: 1),
     textTheme: base.textTheme.apply(bodyColor: colors.text, displayColor: colors.text),
-    iconTheme: IconThemeData(color: colors.muted, size: 20),
+    iconTheme: IconThemeData(color: colors.muted, size: AppSize.icon),
     appBarTheme: AppBarTheme(
       backgroundColor: colors.bg1,
       surfaceTintColor: Colors.transparent,
@@ -86,7 +86,7 @@ ThemeData buildTheme(AppColors colors) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: colors.green,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: AppFont.label),
       ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -97,8 +97,8 @@ ThemeData buildTheme(AppColors colors) {
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? colors.green : null),
       checkColor: WidgetStateProperty.all(colors.onGreen),
-      side: BorderSide(color: colors.faint, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      side: BorderSide(color: colors.faint, width: AppSize.stroke),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.tiny)),
     ),
     listTileTheme: ListTileThemeData(iconColor: colors.muted, textColor: colors.text),
     sliderTheme: base.sliderTheme.copyWith(
@@ -118,7 +118,7 @@ ThemeData buildTheme(AppColors colors) {
       filled: true,
       fillColor: colors.card,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.inset, vertical: AppSpace.inset),
       hintStyle: TextStyle(color: colors.faint),
       labelStyle: TextStyle(color: colors.muted),
       floatingLabelStyle: TextStyle(color: colors.green),
@@ -246,7 +246,7 @@ class FadeSlideIn extends StatefulWidget {
 }
 
 class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  late final AnimationController _c = AnimationController(vsync: this, duration: AppMotion.appear);
   late final Animation<double> _a = CurvedAnimation(parent: _c, curve: Curves.easeOut);
 
   @override
@@ -327,7 +327,7 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// One animation per visible loading region, none in reduced motion mode.
+/// Static skeletons keep long lists inexpensive to paint.
 class Skeleton extends StatelessWidget {
   const Skeleton({super.key, this.width, this.height = AppSpace.md});
   final double? width;
@@ -403,7 +403,7 @@ class GlowChip extends StatelessWidget {
           child: AnimatedContainer(
             constraints: const BoxConstraints(minHeight: AppSize.tap),
             duration: AppMotion.of(context, AppMotion.press),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.inset),
             decoration: BoxDecoration(
               color: selected ? fade(context.palette.green, .14) : context.palette.card,
               borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -411,7 +411,7 @@ class GlowChip extends StatelessWidget {
             ),
             child: Text(label,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: AppFont.callout,
                   color: selected ? context.palette.green : context.palette.text,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 )),
@@ -471,7 +471,9 @@ class HeartButton extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Semantics(
+      button: true, selected: saved, label: saved ? 'Saxlanılıb' : 'Saxla',
+      child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
           HapticFeedback.lightImpact();
@@ -490,7 +492,7 @@ class HeartButton extends StatelessWidget {
             ),
           ),
         ),
-      );
+      ));
 }
 
 // ───────────────────────── Mətn və nişanlar ─────────────────────────
@@ -529,18 +531,18 @@ class Pill extends StatelessWidget {
     final sem = _semantic(context, color);
     final fg = sem ? color : context.palette.muted;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(
         color: sem ? fade(color, .12) : fade(context.palette.text, .05),
         borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 12, color: fg), const SizedBox(width: 4)],
+        if (icon != null) ...[Icon(icon, size: AppSize.smallIcon, color: fg), const SizedBox(width: AppSpace.xs)],
         Flexible(
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: fg, fontWeight: FontWeight.w500, fontFeatures: AppText.tab)),
+              style: TextStyle(fontSize: AppFont.caption, color: fg, fontWeight: FontWeight.w500, fontFeatures: AppText.tab)),
         ),
       ]),
     );
@@ -558,7 +560,7 @@ class DiscountBadge extends StatelessWidget {
     final good = discount > 0;
     final c = good ? context.palette.green : context.palette.red;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: big ? 10 : 6, vertical: big ? 5 : 3),
+      padding: EdgeInsets.symmetric(horizontal: big ? AppSpace.control : AppSpace.compact, vertical: AppSpace.xs),
       decoration: BoxDecoration(color: fade(c, .14), borderRadius: BorderRadius.circular(AppRadius.xs)),
       child: Text(
         '${good ? '−' : '+'}${(discount.abs() * 100).round()}%',
@@ -573,7 +575,7 @@ class DiscountBadge extends StatelessWidget {
 /// Bölmə başlığı: "BAZAR MƏLUMATLARI" + istəyə görə sağda əməliyyat.
 class SectionHeader extends StatelessWidget {
   const SectionHeader(this.title,
-      {super.key, this.trailing, this.padding = const EdgeInsets.fromLTRB(4, 20, 4, 8)});
+      {super.key, this.trailing, this.padding = const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.gutter, AppSpace.xs, AppSpace.sm)});
   final String title;
   final Widget? trailing;
   final EdgeInsetsGeometry padding;
@@ -605,7 +607,7 @@ class ScreenTitle extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: context.type.largeTitle),
               if (subtitle != null) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.xxs),
                 Text(subtitle!, style: context.type.footnote),
               ],
             ]),
@@ -629,17 +631,17 @@ class StatTile extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpace.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            if (icon != null) ...[Icon(icon, size: 14, color: context.palette.muted), const SizedBox(width: 6)],
+            if (icon != null) ...[Icon(icon, size: AppSize.smallIcon, color: context.palette.muted), const SizedBox(width: AppSpace.compact)],
             Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.caption)),
           ]),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.compact),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(value, style: context.type.priceM.copyWith(color: color ?? context.palette.text)),
           ),
           if (hint != null) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xxs),
             Text(hint!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.caption),
           ],
         ]),
@@ -661,10 +663,10 @@ class ShortcutTile extends StatelessWidget {
         child: Tilt3D(
           onTap: onTap,
           child: Glass(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 10),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.control),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Icon(icon, size: 18, color: count > 0 ? context.palette.green : context.palette.muted),
+                Icon(icon, size: AppSize.compactIcon, color: count > 0 ? context.palette.green : context.palette.muted),
                 const Spacer(),
                 Text('$count',
                     style: context.type.headline.copyWith(
@@ -672,7 +674,7 @@ class ShortcutTile extends StatelessWidget {
                       color: count > 0 ? context.palette.text : context.palette.faint,
                     )),
               ]),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.compact),
               Text(label, style: context.type.footnote),
             ]),
           ),
@@ -690,17 +692,17 @@ class KeyValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Text(label, style: context.type.callout.copyWith(color: context.palette.muted))),
           const SizedBox(width: AppSpace.md),
-          Text(value,
-              textAlign: TextAlign.right,
+          Expanded(child: Text(value,
+              textAlign: TextAlign.end,
               style: context.type.callout.copyWith(
                 color: color ?? context.palette.text,
                 fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
                 fontFeatures: AppText.tab,
-              )),
+              ))),
         ]),
       );
 }
@@ -715,13 +717,13 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.empty, horizontal: AppSpace.xl),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 36, color: context.palette.faint),
+          Icon(icon, size: AppSize.illustration, color: context.palette.faint),
           const SizedBox(height: AppSpace.md),
           Text(title, textAlign: TextAlign.center, style: context.type.headline),
           if (message != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.compact),
             Text(message!, textAlign: TextAlign.center, style: context.type.footnote),
           ],
           if (action != null) ...[const SizedBox(height: AppSpace.lg), action!],
@@ -739,7 +741,7 @@ class ErrorState extends StatelessWidget {
   Widget build(BuildContext context) => Glass(
         borderColor: fade(context.palette.orange, .4),
         child: Row(children: [
-          Icon(Icons.error_outline_rounded, color: context.palette.orange, size: 20),
+          Icon(Icons.error_outline_rounded, color: context.palette.orange, size: AppSize.icon),
           const SizedBox(width: AppSpace.md),
           Expanded(child: Text(message, style: context.type.callout)),
           if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Yenidən')),
@@ -767,7 +769,7 @@ class SettingsGroup extends StatelessWidget {
           ]),
         ),
         if (footer != null)
-          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(footer!, style: context.type.caption)),
+          Padding(padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.compact, AppSpace.xs, 0), child: Text(footer!, style: context.type.caption)),
       ]);
 }
 
@@ -779,7 +781,7 @@ Route<T> fadeScaleRoute<T>(Widget page) => CupertinoPageRoute<T>(builder: (_) =>
 /// Şəkil, yer tutucusu ilə.
 Widget netImage(String? url, {BoxFit fit = BoxFit.cover}) {
   Widget ph(IconData i) => Builder(builder: (context) =>
-      ColoredBox(color: context.palette.bg2, child: Center(child: Icon(i, color: context.palette.faint, size: 22))));
+      ColoredBox(color: context.palette.bg2, child: Center(child: Icon(i, color: context.palette.faint, size: AppSize.navIcon))));
   if (url == null || url.isEmpty) return ph(Icons.image_outlined);
   return Image.network(
     url,

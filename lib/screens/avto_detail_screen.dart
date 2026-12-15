@@ -118,7 +118,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
 
   void _goTo(int i) {
     if (!_aiPager.hasClients) return;
-    _aiPager.animateToPage(i, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    _aiPager.animateToPage(i, duration: AppMotion.page, curve: Curves.easeOutCubic);
   }
 
   void _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -222,13 +222,13 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
       Text('${l.sampleSize} oxşar elan · ±1 il', style: context.type.footnote),
       if (l.priceDrop != null)
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: AppSpace.xs),
           child: Text('Qiymət ${fmtNum(l.previousPrice!)} ₼-dan endirilib (−${fmtNum(l.priceDrop!)} ₼)',
               style: context.type.footnote.copyWith(color: context.palette.green, fontWeight: FontWeight.w600)),
         ),
       _PriceHistory(id: l.id),
       const SizedBox(height: AppSpace.md),
-      Wrap(spacing: 6, runSpacing: 6, children: [
+      Wrap(spacing: AppSpace.compact, runSpacing: AppSpace.compact, children: [
         if (l.city.isNotEmpty) Pill(l.city, color: context.palette.muted, icon: Icons.place_outlined),
         if (l.dateText.isNotEmpty) Pill(l.dateText, color: context.palette.muted, icon: Icons.schedule_rounded),
         Pill(l.isSalon ? 'salon' : 'şəxsi', color: context.palette.muted, icon: Icons.person_outline_rounded),
@@ -274,7 +274,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.qr_code_2_rounded, size: 18, color: context.palette.muted),
+          Icon(Icons.qr_code_2_rounded, size: AppSize.compactIcon, color: context.palette.muted),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: vin == null
@@ -295,7 +295,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
               label: 'VIN-i kopyala',
               child: GestureDetector(
                 onTap: () => _copyVin(vin),
-                child: Icon(Icons.copy_rounded, size: 16, color: context.palette.muted),
+                child: Icon(Icons.copy_rounded, size: AppSize.inlineIcon, color: context.palette.muted),
               ),
             ),
         ]),
@@ -311,7 +311,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
               'Deşifrə: ${info.make} ${info.model ?? ''} ${info.year ?? ''}'
               '${info.country != null ? ' · ${info.country}' : ''}'
               '${(info.engine ?? '').isNotEmpty ? ' · ${info.engine}' : ''}',
-              style: context.type.callout.copyWith(height: 1.4),
+              style: context.type.callout.copyWith(height: AppFont.leading),
             ),
           ] else if (info != null) ...[
             const SizedBox(height: AppSpace.sm),
@@ -319,16 +319,16 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
           ],
           if (_vinMismatch.isEmpty && info != null && info.ok)
             Padding(
-              padding: EdgeInsets.only(top: 4),
+              padding: EdgeInsets.only(top: AppSpace.xs),
               child: Row(children: [
-                Icon(Icons.check_circle_rounded, size: 14, color: context.palette.green),
-                SizedBox(width: 6),
-                Text('Marka və il elanla uyğundur', style: TextStyle(fontSize: 13, color: context.palette.green)),
+                Icon(Icons.check_circle_rounded, size: AppSize.smallIcon, color: context.palette.green),
+                SizedBox(width: AppSpace.compact),
+                Text('Marka və il elanla uyğundur', style: TextStyle(fontSize: AppFont.footnote, color: context.palette.green)),
               ]),
             ),
           const SizedBox(height: AppSpace.md),
           Text('Auksion və qəza tarixçəsi', style: context.type.caption),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.compact),
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             for (final e in VinCheck.historyLinks(vin).entries)
               GestureDetector(
@@ -358,17 +358,17 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
       );
     }
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: AppMotion.appear,
       child: KeyedSubtree(key: ValueKey('$_aiBusy-${_verdict != null}-$_aiError'), child: child),
     );
   }
 
   Widget _bullet(Widget lead, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: AppSpace.compact),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 3), child: lead),
+          Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: lead),
           const SizedBox(width: AppSpace.sm + 2),
-          Expanded(child: Text(text, style: context.type.callout.copyWith(height: 1.4))),
+          Expanded(child: Text(text, style: context.type.callout.copyWith(height: AppFont.leading))),
         ]),
       );
 
@@ -389,19 +389,19 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
               label: 'AI-ı yenidən işə sal',
               child: GestureDetector(
                 onTap: _loading ? null : _askAi,
-                child: Icon(Icons.refresh_rounded, size: 20, color: context.palette.muted),
+                child: Icon(Icons.refresh_rounded, size: AppSize.icon, color: context.palette.muted),
               ),
             ),
           ),
           const SizedBox(height: AppSpace.md),
           Row(children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.inset, vertical: AppSpace.sm),
               decoration: BoxDecoration(color: fade(color, .16), borderRadius: BorderRadius.circular(AppRadius.sm)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, color: color, size: 20),
-                const SizedBox(width: 6),
-                Text(v.verdict, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 17)),
+                Icon(icon, color: color, size: AppSize.icon),
+                const SizedBox(width: AppSpace.compact),
+                Text(v.verdict, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: AppFont.headline)),
               ]),
             ),
             const SizedBox(width: AppSpace.md),
@@ -415,17 +415,17 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
           Text(v.summary, style: context.type.body),
           if (v.reasons.isNotEmpty) ...[
             const SizedBox(height: AppSpace.md),
-            for (final r in v.reasons) _bullet(Icon(Icons.circle, size: 6, color: color), r),
+            for (final r in v.reasons) _bullet(Icon(Icons.circle, size: AppSize.dot, color: color), r),
           ],
           if (v.questions.isNotEmpty) ...[
-            const Divider(height: 28),
+            const Divider(height: AppSpace.section),
             Text('SATICIDAN SORUŞ', style: context.type.overline),
             const SizedBox(height: AppSpace.sm),
             for (final q in v.questions)
-              _bullet(Icon(Icons.help_outline_rounded, size: 15, color: context.palette.muted), q),
+              _bullet(Icon(Icons.help_outline_rounded, size: AppSize.inlineIcon, color: context.palette.muted), q),
           ],
           if ((v.sellerMessage ?? '').trim().isNotEmpty) ...[
-            const Divider(height: 28),
+            const Divider(height: AppSpace.section),
             Row(children: [
               Expanded(child: Text('SATICIYA MESAJ', style: context.type.overline)),
               GestureDetector(
@@ -442,7 +442,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpace.md),
               decoration: BoxDecoration(color: context.palette.card, borderRadius: BorderRadius.circular(AppRadius.sm)),
-              child: SelectableText(v.sellerMessage!, style: context.type.callout.copyWith(height: 1.4)),
+              child: SelectableText(v.sellerMessage!, style: context.type.callout.copyWith(height: AppFont.leading)),
             ),
           ],
         ]),
@@ -454,7 +454,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
         Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Icon(Icons.document_scanner_outlined, color: context.palette.muted, size: 18),
+              Icon(Icons.document_scanner_outlined, color: context.palette.muted, size: AppSize.compactIcon),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: Text('Şəkil yoxlaması', style: context.type.headline)),
               Text('${v.findings.length} əlamət', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
@@ -473,7 +473,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Container(
-                height: 260,
+                height: AppSize.advice,
                 color: AppColors.photo,
                 child: Stack(children: [
                   PageView.builder(
@@ -486,14 +486,14 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                     top: AppSpace.sm,
                     right: AppSpace.sm,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                       decoration: BoxDecoration(
                         color: fade(context.palette.bg1, .75),
                         borderRadius: BorderRadius.circular(AppRadius.xs),
                       ),
                       child: Text('${_aiPage + 1}/${v.photos.length}',
                           style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600, color: context.palette.text, fontFeatures: AppText.tab)),
+                              fontSize: AppFont.caption, fontWeight: FontWeight.w600, color: context.palette.text, fontFeatures: AppText.tab)),
                     ),
                   ),
                 ]),
@@ -507,8 +507,8 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
                   padding: const EdgeInsets.only(top: AppSpace.sm),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Icon(Icons.circle, size: 9, color: _weightColor(f.weight)),
+                      padding: const EdgeInsets.only(top: AppSpace.xs),
+                      child: Icon(Icons.circle, size: AppSize.dot, color: _weightColor(f.weight)),
                     ),
                     const SizedBox(width: AppSpace.sm),
                     Expanded(
@@ -555,7 +555,7 @@ class _PriceHistory extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: Wrap(spacing: 6, runSpacing: 6, children: [
+      child: Wrap(spacing: AppSpace.compact, runSpacing: AppSpace.compact, children: [
         for (final e in h) Pill('${day(e[0])}: ${fmtNum(e[1])} ₼', color: context.palette.muted),
       ]),
     );

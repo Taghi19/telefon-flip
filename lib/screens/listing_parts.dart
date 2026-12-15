@@ -27,7 +27,7 @@ class PriceTable extends StatelessWidget {
               : Row(children: [
                   Expanded(child: Text(label, style: context.type.body)),
                   const SizedBox(width: AppSpace.sm),
-                  Flexible(child: Text(value, textAlign: TextAlign.end, style: valueStyle)),
+                  Expanded(child: Text(value, textAlign: TextAlign.end, style: valueStyle)),
                 ])),
         ),
         const Divider(),

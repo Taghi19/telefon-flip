@@ -112,18 +112,18 @@ class _BidScreenState extends State<BidScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.viewInsetsOf(ctx).bottom + 12),
+          padding: EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, MediaQuery.viewInsetsOf(ctx).bottom + AppSpace.md),
           child: Glass(
             blur: true,
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppSpace.lg),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Model əlavə et', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
+              const Text('Model əlavə et', style: TextStyle(fontSize: AppFont.headline, fontWeight: FontWeight.w800)),
+              const SizedBox(height: AppSpace.xs),
               Text('Ad tap.az-da axtarış sözü kimi işlədilir. Başlıqda bütün sözlər olmalıdır.',
-                  style: TextStyle(fontSize: 12, color: context.palette.muted)),
-              const SizedBox(height: 12),
+                  style: TextStyle(fontSize: AppFont.caption, color: context.palette.muted)),
+              const SizedBox(height: AppSpace.md),
               TextField(controller: nameC, decoration: const InputDecoration(labelText: 'Model (məs: Dyson V15)')),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.control),
               TextField(
                 controller: kgC,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -133,11 +133,11 @@ class _BidScreenState extends State<BidScreen> {
                 const Expanded(child: Text('Noutbuk/kompüter (5% rüsum)')),
                 Switch(value: laptop, onChanged: (v) => setS(() => laptop = v)),
               ]),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               GradientButton(
                 label: 'Əlavə et və qiyməti çək',
                 icon: Icons.add_rounded,
-                height: 50,
+                height: AppSize.action,
                 onTap: () async {
                   if (nameC.text.trim().length < 2) return;
                   final it = CatalogItem.custom(
@@ -206,34 +206,34 @@ class _BidScreenState extends State<BidScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(12, 0, 12, MediaQuery.viewInsetsOf(ctx).bottom + 12),
+        padding: EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, MediaQuery.viewInsetsOf(ctx).bottom + AppSpace.md),
         child: Glass(
           blur: true,
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Bid ayarları', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
+              const Text('Bid ayarları', style: TextStyle(fontSize: AppFont.headline, fontWeight: FontWeight.w800)),
+              const SizedBox(height: AppSpace.xs),
               Text(
                   'Kargo: ABŞ standart tarif (≤1 kq pilləli, sonra 9.77\$/kq).\n'
                   'Limit təqvim ayı üzrədir — bütün bağlamaların cəmi. Gömrük yalnız limiti aşan hissədən '
                   'tutulur (kargo da dəyərə daxildir). Ay dəyişəndə "bəyan olunub" özü sıfırlanır.',
-                  style: TextStyle(fontSize: 12, color: context.palette.muted)),
-              const SizedBox(height: 12),
+                  style: TextStyle(fontSize: AppFont.caption, color: context.palette.muted)),
+              const SizedBox(height: AppSpace.md),
               for (var i = 0; i < fields.length; i++)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: AppSpace.control),
                   child: TextField(
                     controller: ctls[i],
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(labelText: fields[i].$1, suffixText: fields[i].$2),
                   ),
                 ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.compact),
               GradientButton(
                 label: 'Yadda saxla',
                 icon: Icons.check_rounded,
-                height: 50,
+                height: AppSize.action,
                 onTap: () {
                   for (var i = 0; i < fields.length; i++) {
                     final v = double.tryParse(ctls[i].text.replaceAll(',', '.'));
@@ -260,13 +260,13 @@ class _BidScreenState extends State<BidScreen> {
     return GestureDetector(
       onTap: _editUsed,
       child: Glass(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        radius: 16,
+        padding: const EdgeInsets.fromLTRB(AppSpace.inset, AppSpace.control, AppSpace.inset, AppSpace.control),
+        radius: AppRadius.md,
         borderColor: fade(c, .45),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(Icons.account_balance_rounded, size: 16, color: c),
-            const SizedBox(width: 6),
+            Icon(Icons.account_balance_rounded, size: AppSize.inlineIcon, color: c),
+            const SizedBox(width: AppSpace.compact),
             Expanded(
               child: Text(
                 left <= 0
@@ -276,13 +276,13 @@ class _BidScreenState extends State<BidScreen> {
               ),
             ),
             Text('\$${used.round()} / \$${s.dutyFreeUsd.round()}',
-                style: TextStyle(color: context.palette.muted, fontSize: 12)),
-            const SizedBox(width: 4),
-            Icon(Icons.edit_rounded, size: 14, color: context.palette.muted),
+                style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
+            const SizedBox(width: AppSpace.xs),
+            Icon(Icons.edit_rounded, size: AppSize.smallIcon, color: context.palette.muted),
           ]),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.compact),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AppRadius.tiny),
             child: LinearProgressIndicator(
               value: frac,
               minHeight: 5,
@@ -305,8 +305,8 @@ class _BidScreenState extends State<BidScreen> {
         title: const Text('Bu ay bəyan olunub'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Smart Customs-da bu ayın bağlamalarının cəmi (məhsul + kargo), \$',
-              style: TextStyle(fontSize: 12, color: context.palette.muted)),
-          const SizedBox(height: 8),
+              style: TextStyle(fontSize: AppFont.caption, color: context.palette.muted)),
+          const SizedBox(height: AppSpace.sm),
           TextField(
             controller: c,
             autofocus: true,
@@ -339,8 +339,8 @@ class _BidScreenState extends State<BidScreen> {
         backgroundColor: context.palette.bg2,
         title: Text(it.name.replaceAll(' ★', '')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Neçəyə qazandın? (bid, \$)', style: TextStyle(fontSize: 12, color: context.palette.muted)),
-          const SizedBox(height: 8),
+          Text('Neçəyə qazandın? (bid, \$)', style: TextStyle(fontSize: AppFont.caption, color: context.palette.muted)),
+          const SizedBox(height: AppSpace.sm),
           TextField(
             controller: c,
             autofocus: true,
@@ -391,7 +391,7 @@ class _BidScreenState extends State<BidScreen> {
               onTap: () => FocusScope.of(context).unfocus(),
               child: ListView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(16, top + 8, 16, bottom + 110),
+                padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, bottom + AppSpace.actions),
                 children: [
                   const TabHeader(icon: Icons.gavel_rounded, title: 'Canlı Bid',
                     subtitle: 'Bakı bazarı · maksimum təklif'),
@@ -409,7 +409,7 @@ class _BidScreenState extends State<BidScreen> {
                   _limitBar(s),
                   if (store.prices.isEmpty && !_refreshing)
                     Padding(
-                      padding: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.only(top: AppSpace.md),
                       child: Glass(
                         borderColor: fade(context.palette.orange, .5),
                         child: Text(
@@ -419,7 +419,7 @@ class _BidScreenState extends State<BidScreen> {
                         ),
                       ),
                     ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.inset),
                   TextField(
                     controller: _q,
                     onChanged: _onQuery,
@@ -438,25 +438,25 @@ class _BidScreenState extends State<BidScreen> {
                   ),
                   if (_linkBusy)
                     Padding(
-                      padding: EdgeInsets.only(top: 8),
+                      padding: EdgeInsets.only(top: AppSpace.sm),
                       child: Pill('eBay elanı oxunur...', color: context.palette.cyan, icon: Icons.link_rounded),
                     )
                   else if (_linkTitle != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpace.sm),
                       child: Text('eBay: $_linkTitle',
                           maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: context.palette.muted, fontSize: 12)),
+                          style: TextStyle(color: context.palette.muted, fontSize: AppFont.caption)),
                     ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.inset),
                   if (results.isNotEmpty) _hero(results.first),
                   for (final it in results.skip(1).take(8)) _row(it),
                   if (results.isEmpty) _manual(),
                   if (results.isNotEmpty && _q.text.isNotEmpty) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpace.sm),
                     _manual(),
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.md),
                   Center(
                     child: TextButton.icon(onPressed: _addCustom, icon: const Icon(Icons.add_rounded),
                       label: const Text('Siyahıda yoxdur? Model əlavə et')),
@@ -485,7 +485,7 @@ class _BidScreenState extends State<BidScreen> {
                 : Icon(Icons.refresh_rounded, color: context.palette.muted),
           ),
         ]),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.control),
         if (mp == null)
           Text('Bu model üçün qiymət yoxdur. Sağdakı ↻ ilə tap.az-dan çək (2-3 san).',
               style: TextStyle(color: context.palette.orange))
@@ -502,7 +502,7 @@ class _BidScreenState extends State<BidScreen> {
               KeyValueRow('Tez satış üçün', '\$${fast.maxBid.round()}'),
               const SizedBox(height: AppSpace.md),
               // Vəziyyət
-              Wrap(spacing: 6, runSpacing: 6, children: [
+              Wrap(spacing: AppSpace.compact, runSpacing: AppSpace.compact, children: [
                 for (final c in _conds.keys)
                   GlowChip(
                     label: '$c ${((1 - _conds[c]!) * 100).round()}%',
@@ -510,15 +510,15 @@ class _BidScreenState extends State<BidScreen> {
                     onTap: () => setState(() => _cond.contains(c) ? _cond.remove(c) : _cond.add(c)),
                   ),
               ]),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               if (hist.length >= 2) ...[
                 _Spark(points: [for (final h in hist) h.$2]),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Text(
                   _trend(hist),
-                  style: TextStyle(fontSize: 12, color: context.palette.muted),
+                  style: TextStyle(fontSize: AppFont.caption, color: context.palette.muted),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.control),
               ],
               KeyValueRow('Bakı qiyməti', '~${mp.median.round()} ₼'),
               const Divider(),
@@ -546,7 +546,7 @@ class _BidScreenState extends State<BidScreen> {
                   Pill('satış sürəti: məlumat yığılır', color: context.palette.muted, icon: Icons.speed_rounded),
                 Pill('yeniləndi ${_age(mp.updated)}', color: context.palette.muted),
               ]),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               Row(children: [
                 Expanded(
                   child: GradientButton(label: 'Aldım → Jurnala yaz',
@@ -580,20 +580,20 @@ class _BidScreenState extends State<BidScreen> {
         ? null
         : maxBid(resaleAzn: mp.median, kg: it.kg, phone: it.phone, laptop: it.isLaptop, s: store.settings);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: AppSpace.sm),
       child: GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
           setState(() => _q.text = it.name);
         },
         child: Glass(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.inset, vertical: AppSpace.md),
+          radius: AppRadius.md,
           child: Row(children: [
             Expanded(child: Text(it.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-            if (mp != null) Text('${mp.median.round()} ₼  ', style: TextStyle(color: context.palette.muted, fontSize: 13)),
+            if (mp != null) Text('${mp.median.round()} ₼  ', style: TextStyle(color: context.palette.muted, fontSize: AppFont.footnote)),
             Text(r == null ? '—' : '\$${r.maxBid.round()}',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: context.palette.green)),
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: AppFont.headline, color: context.palette.green)),
           ]),
         ),
       ),
@@ -608,10 +608,10 @@ class _BidScreenState extends State<BidScreen> {
         : maxBid(resaleAzn: price, kg: kg, phone: _manualPhone, laptop: _manualLaptop, s: store.settings);
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Əl ilə hesabla', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-        const SizedBox(height: 4),
-        Text('Siyahıda yoxdursa: Bakıda neçəyə satılacağını yaz', style: TextStyle(fontSize: 12, color: context.palette.muted)),
-        const SizedBox(height: 10),
+        const Text('Əl ilə hesabla', style: TextStyle(fontWeight: FontWeight.w800, fontSize: AppFont.label)),
+        const SizedBox(height: AppSpace.xs),
+        Text('Siyahıda yoxdursa: Bakıda neçəyə satılacağını yaz', style: TextStyle(fontSize: AppFont.caption, color: context.palette.muted)),
+        const SizedBox(height: AppSpace.control),
         Row(children: [
           Expanded(
             flex: 3,
@@ -622,7 +622,7 @@ class _BidScreenState extends State<BidScreen> {
               decoration: const InputDecoration(labelText: 'Bakı qiyməti', suffixText: '₼'),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.control),
           Expanded(
             flex: 2,
             child: TextField(
@@ -641,7 +641,7 @@ class _BidScreenState extends State<BidScreen> {
           KeyValueRow('Maksimum təklif', '\$${r.maxBid.round()}', bold: true, color: context.palette.green),
         if (r != null && r.overLimit)
           Text('gömrük \$${r.duty.round()} (${r.dutyPct.toStringAsFixed(0)}%) + ${r.feeAzn.round()} ₼ yığım',
-              style: TextStyle(color: context.palette.orange, fontSize: 12)),
+              style: TextStyle(color: context.palette.orange, fontSize: AppFont.caption)),
       ]),
     );
   }
@@ -658,18 +658,18 @@ class _BidListings extends StatelessWidget {
     final ads = mp.ads;
     return Scaffold(
       body: ListView.builder(
-        padding: EdgeInsets.fromLTRB(16, top + 8, 16, 40),
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, AppSpace.footer),
         itemCount: ads.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.only(bottom: AppSpace.inset),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const GlassBackButton(),
-                const SizedBox(width: 14),
+                const SizedBox(width: AppSpace.inset),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    GradientText(item.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                    GradientText(item.name, style: const TextStyle(fontSize: AppFont.title, fontWeight: FontWeight.w900)),
                     Text('${ads.length} elan · median ~${mp.median.round()} ₼ · ucuzdan bahaya',
                         style: TextStyle(color: context.palette.muted)),
                   ]),
@@ -678,7 +678,7 @@ class _BidListings extends StatelessWidget {
             );
           }
           return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: AppSpace.md),
             child: FadeSlideIn(
               delay: Duration(milliseconds: 50 * (i < 10 ? i : 2)),
               child: ListingCard(l: ads[i - 1], heroPrefix: 'b'),
@@ -697,7 +697,7 @@ class _Spark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 46,
+        height: AppSize.tap,
         width: double.infinity,
         child: CustomPaint(painter: _SparkPainter(points, context.palette)),
       );
