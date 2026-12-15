@@ -12,6 +12,7 @@ import '../share.dart';
 import '../ui.dart';
 import 'compare_screen.dart';
 import 'detail_parts.dart';
+import 'listing_parts.dart';
 
 /// Maşın elanı: əvvəl qərar (qiymət, ümumi baxış, rəqəmlər, risklər),
 /// sonra VIN və AI, sonra xüsusiyyətlər və təsvir.
@@ -165,7 +166,7 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final photos = l.photos.isEmpty ? [if (l.thumb != null) l.thumb!] : l.photos;
-    final (qc, qi, ql, qr) = _quick();
+    final difference = l.median == null ? null : (l.median! - l.price).round();
     final desc = (l.description ?? '').trim();
     return Scaffold(
       backgroundColor: context.palette.bg1,
@@ -176,77 +177,49 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
         openLabel: 'turbo.az-da aç',
         onOpen: () => _open(l.url),
       ),
-      body: ListView(
-        padding: EdgeInsets.zero,
+      body: SafeArea(bottom: false, child: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.xl),
         children: [
-          DetailGallery(
-            photos: photos,
-            loading: _loading,
+          ListingOverview(
+            title: l.title, meta: [l.subtitle, l.city, 'turbo.az'].where((s) => s.isNotEmpty).join(' · '),
+            verdict: _quick(), discount: l.discount,
+            photos: photos, thumb: l.thumb, loading: _loading,
             onOpen: l.photos.isEmpty ? null : (i) => openPhotoViewer(context, l.photos, i),
             actions: [
               CompareToggle<CarListing>(list: carCompare, item: l, screen: () => const CarCompareScreen()),
               SquareIconButton(icon: Icons.ios_share_rounded, label: 'Paylaş', onTap: () => showCarShare(context, l)),
             ],
+            rows: [
+              ('Elan qiyməti', '${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼'),
+              ('Bazar qiyməti', l.median == null ? '—' : '~${fmtNum(l.median!.round())} ₼'),
+              ('Fərq', difference == null ? '—' : '${difference < 0 ? '−' : ''}${fmtNum(difference.abs())} ₼'),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xl),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              FadeSlideIn(child: _header()),
-              const SizedBox(height: AppSpace.md),
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 40),
-                child: QuickVerdictCard(color: qc, icon: qi, label: ql, reason: qr),
-              ),
-              const SizedBox(height: AppSpace.md),
-              FadeSlideIn(delay: const Duration(milliseconds: 80), child: _stats()),
+          _marketNotes(),
               if (_loadError != null) ...[
                 const SizedBox(height: AppSpace.md),
                 ErrorState(message: 'Detallar yüklənmədi: $_loadError', onRetry: _retryDetails),
               ],
               ..._risks(),
-              const SectionHeader('VIN yoxlaması'),
-              _vinCard(),
-              const SectionHeader('AI məsləhəti'),
-              _aiSection(),
-              if (l.props.isNotEmpty) ...[
-                const SectionHeader('Xüsusiyyətlər'),
-                InfoCard(rows: [for (final e in l.props.entries) InfoRow(e.key, e.value)]),
-              ],
-              const SectionHeader('Təsvir'),
-              TextCard(
-                desc.isNotEmpty ? desc : (_loading ? 'Yüklənir...' : '(təsvir yoxdur)'),
-                muted: desc.isEmpty,
-              ),
-            ]),
-          ),
+          DetailSection('VIN yoxlaması', Icons.fact_check_outlined, _vinCard(),
+              expanded: _vinMismatch.isNotEmpty),
+          DetailSection('AI məsləhəti', Icons.auto_awesome_outlined, _aiSection()),
+          if (l.props.isNotEmpty)
+            DetailSection('Xüsusiyyətlər', Icons.tune_rounded,
+                InfoCard(rows: [for (final e in l.props.entries) InfoRow(e.key, e.value)])),
+          DetailSection('Təsvir', Icons.subject_rounded, TextCard(
+            desc.isNotEmpty ? desc : (_loading ? 'Yüklənir...' : '(təsvir yoxdur)'),
+            muted: desc.isEmpty,
+          )),
         ],
-      ),
+      )),
     );
   }
 
-  // ───────────── Başlıq və qiymət ─────────────
-
-  Widget _header() {
-    final d = l.discount;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(l.title, style: context.type.title),
-      if (l.subtitle.isNotEmpty) ...[
-        const SizedBox(height: 2),
-        Text(l.subtitle, style: context.type.footnote),
-      ],
-      const SizedBox(height: AppSpace.md),
-      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Flexible(child: Text('${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼', style: context.type.priceL)),
-        const SizedBox(width: AppSpace.md),
-        if (d != null) DiscountBadge(d, big: true),
-      ]),
-      const SizedBox(height: 2),
-      Text(
-        l.median == null
-            ? 'Bazar ortası: oxşar elan azdır (${l.sampleSize})'
-            : 'bazar ortası ~${fmtNum(l.median!.round())} ₼ · ${l.sampleSize} oxşar elan, ±1 il',
-        style: context.type.footnote.copyWith(fontFeatures: AppText.tab),
-      ),
+  Widget _marketNotes() {
+    return Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${l.sampleSize} oxşar elan · ±1 il', style: context.type.footnote),
       if (l.priceDrop != null)
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -262,34 +235,8 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
         if (l.views != null) Pill('${l.views} baxış', color: context.palette.muted, icon: Icons.visibility_outlined),
         for (final x in l.labels) Pill(x, color: context.palette.orange),
       ]),
-    ]);
+    ]));
   }
-
-  Widget _stats() {
-    final m = l.median;
-    final diff = m == null ? null : (m - l.price).round();
-    final km = l.mileageKm;
-    final year = l.year;
-    return StatsRow(tiles: [
-      StatTile(
-        label: 'Fərq',
-        value: diff == null ? '—' : '${diff >= 0 ? '+' : '−'}${fmtNum(diff.abs())} ₼',
-        color: diff == null ? null : (diff >= 0 ? context.palette.green : context.palette.red),
-        hint: diff == null ? 'bazar yoxdur' : (diff >= 0 ? 'bazardan ucuz' : 'bazardan baha'),
-      ),
-      StatTile(
-        label: 'Bazar ortası',
-        value: m == null ? '—' : '~${fmtNum(m.round())} ₼',
-        hint: '${l.sampleSize} oxşar elan',
-      ),
-      if (km != null)
-        StatTile(label: 'Yürüş', value: '${fmtNum(km)} km', hint: year == null ? null : '$year')
-      else if (year != null)
-        StatTile(label: 'Buraxılış ili', value: '$year'),
-    ]);
-  }
-
-  // ───────────── Risklər ─────────────
 
   List<Widget> _risks() {
     final reds = [...l.redFlags, ..._vinMismatch];

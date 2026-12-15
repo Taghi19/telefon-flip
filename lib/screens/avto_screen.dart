@@ -12,6 +12,7 @@ import '../ui.dart';
 import 'avto_detail_screen.dart';
 import 'compare_screen.dart';
 import 'detail_parts.dart';
+import 'listing_parts.dart';
 
 class AvtoScreen extends StatefulWidget {
   const AvtoScreen({super.key});
@@ -690,69 +691,18 @@ class CarCard extends StatelessWidget {
       for (final w in l.warnings) Pill(w, color: context.palette.orange),
     ];
     final meta = [if (l.city.isNotEmpty) l.city, if (l.dateText.isNotEmpty) l.dateText, if (l.isSalon) 'salon'];
-    return GestureDetector(
-      onLongPress: () {
-        HapticFeedback.mediumImpact();
-        showCarShare(context, l);
-      },
-      child: Tilt3D(
-        onTap: () => Navigator.of(context).push(fadeScaleRoute(AvtoDetailScreen(listing: l))),
-        child: Glass(
-          padding: const EdgeInsets.all(AppSpace.md),
-          borderColor: l.redFlags.isNotEmpty ? fade(context.palette.red, .35) : null,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: SizedBox(width: 104, height: 78, child: netImage(l.thumb)),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: Text(l.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, height: 1.25)),
-                  ),
-                  CardSaveButton(
-                    listenable: CarStore.instance,
-                    isSaved: () => CarStore.instance.isFavorite(l.id),
-                    onToggle: () => CarStore.instance.toggleFavorite(l),
-                  ),
-                ]),
-                if (l.subtitle.isNotEmpty)
-                  Text(l.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.caption),
-                const SizedBox(height: 4),
-                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  Text('${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼', style: context.type.priceM),
-                  const SizedBox(width: AppSpace.sm),
-                  if (l.median != null)
-                    Flexible(
-                      child: Text('bazar ~${fmtNum(l.median!.round())} ₼',
-                          overflow: TextOverflow.ellipsis, style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
-                    ),
-                  const Spacer(),
-                  if (d != null) DiscountBadge(d),
-                ]),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.caption),
-                ],
-                if (flags.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Wrap(spacing: 4, runSpacing: 4, children: [
-                      ...flags.take(2),
-                      if (flags.length > 2) Pill('+${flags.length - 2}', color: context.palette.muted),
-                    ]),
-                  ),
-                if (extra != null) Padding(padding: const EdgeInsets.only(top: 6), child: extra!),
-              ]),
-            ),
-          ]),
-        ),
-      ),
+    return ListingTile(
+      title: l.title, subtitle: l.subtitle, image: l.thumb,
+      price: '${l.approxPrice ? '≈ ' : ''}${fmtNum(l.price)} ₼',
+      discount: d,
+      market: l.median == null ? null : 'Bazar ~${fmtNum(l.median!.round())} ₼',
+      meta: meta.join(' · '), flags: flags, hasRisk: l.redFlags.isNotEmpty,
+      onLongPress: () { HapticFeedback.mediumImpact(); showCarShare(context, l); },
+      onTap: () => Navigator.of(context).push(fadeScaleRoute(AvtoDetailScreen(listing: l))),
+      save: CardSaveButton(
+        listenable: CarStore.instance, isSaved: () => CarStore.instance.isFavorite(l.id),
+        onToggle: () => CarStore.instance.toggleFavorite(l)),
+      extra: extra,
     );
   }
 }
