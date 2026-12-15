@@ -10,6 +10,7 @@ import '../ui.dart';
 import 'compare_screen.dart';
 import 'results_screen.dart';
 import 'saved_screen.dart';
+import 'detail_parts.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -127,35 +128,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // ───────────── Seçim pəncərələri ─────────────
 
-  Future<void> _sheet(String title, Widget Function(StateSetter setSheet) body) => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSheet) => Padding(
-            padding: EdgeInsets.fromLTRB(
-                AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg + MediaQuery.viewInsetsOf(ctx).bottom),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpace.md),
-                  decoration: BoxDecoration(color: context.palette.border, borderRadius: BorderRadius.circular(2)),
-                ),
-              ),
-              Row(children: [
-                Expanded(child: Text(title, style: context.type.headline)),
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hazır')),
-              ]),
-              const SizedBox(height: AppSpace.sm),
-              body(setSheet),
-            ]),
-          ),
-        ),
-      ).whenComplete(() {
-        if (mounted) setState(() {});
-      });
+  Future<void> _sheet(String title, Widget Function(StateSetter setSheet) body) =>
+    showFilterSheet(context, title, body, onClosed: () {
+      if (mounted) setState(() {});
+    });
 
   Widget _chipSet<T>(StateSetter setSheet, Iterable<T> all, Set<T> sel, String Function(T) label) => Wrap(
         spacing: AppSpace.sm,
@@ -275,43 +251,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // ───────────── Sətirlər ─────────────
 
-  Widget _row(IconData icon, String label, String value, VoidCallback onTap, {bool accent = false}) => InkWell(
-        onTap: _busy ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 13),
-          child: Row(children: [
-            Icon(icon, size: 18, color: context.palette.muted),
-            const SizedBox(width: AppSpace.md),
-            Text(label, style: context.type.callout),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(value,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.type.callout.copyWith(
-                    color: accent ? context.palette.green : context.palette.muted,
-                    fontFeatures: AppText.tab,
-                  )),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.chevron_right_rounded, size: 18, color: context.palette.faint),
-          ]),
-        ),
-      );
+  Widget _row(IconData icon, String label, String value, VoidCallback onTap, {bool accent = false}) =>
+      FilterRow(icon: icon, label: label, value: value, onTap: onTap, enabled: !_busy, accent: accent);
 
-  Widget _switchRow(String label, String? sub, bool value, ValueChanged<bool> on) => Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.lg, 6, AppSpace.sm, 6),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: context.type.callout),
-              if (sub != null) Text(sub, style: context.type.caption),
-            ]),
-          ),
-          Switch.adaptive(value: value, activeTrackColor: context.palette.green, onChanged: _busy ? null : on),
-        ]),
-      );
+  Widget _switchRow(String label, String? sub, bool value, ValueChanged<bool> on) =>
+      FilterSwitchRow(label: label, sub: sub, value: value, enabled: !_busy, onChanged: on);
 
   Widget _sourceToggle(SearchFilters f) => Row(children: [
         for (final s in Source.values) ...[
@@ -324,8 +268,8 @@ class _SearchScreenState extends State<SearchScreen> {
                       setState(() => f.sources.contains(s) ? f.sources.remove(s) : f.sources.add(s));
                     },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                height: 40,
+                duration: AppMotion.of(context, AppMotion.toggle),
+                constraints: const BoxConstraints(minHeight: AppSize.tap),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: f.sources.contains(s) ? fade(context.palette.green, .14) : context.palette.card,
@@ -368,14 +312,10 @@ class _SearchScreenState extends State<SearchScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 110),
             children: [
-              // ── Başlıq ──
-              Row(children: [
-                const BrandMark(size: 30),
-                const SizedBox(width: 10),
-                Expanded(child: Text('Telefon Flip', style: context.type.title)),
-              ]),
-              const SizedBox(height: 4),
-              Text('tap.az və lalafo-da bazardan ucuz iPhone-lar', style: context.type.footnote),
+              const TabHeader(
+                icon: Icons.swap_vert_rounded, title: 'Telefon Flip',
+                subtitle: 'tap.az və lalafo-da bazardan ucuz iPhone-lar',
+              ),
               const SizedBox(height: AppSpace.lg),
               ListenableBuilder(
                 listenable: Listenable.merge([Favorites.instance, RecentPhones.instance, phoneCompare]),
@@ -468,33 +408,9 @@ class _SearchScreenState extends State<SearchScreen> {
             ],
           ),
 
-          // ── Axtar düyməsi ──
           Positioned(
-            left: AppSpace.lg,
-            right: AppSpace.lg,
-            bottom: pad.bottom + AppSpace.md,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (_busy)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                  child: Glass(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Row(children: [
-                      const LoadingMark(),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Text(_progress, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.footnote),
-                      ),
-                    ]),
-                  ),
-                ),
-              GradientButton(
-                label: _busy ? 'Axtarılır...' : 'Axtar',
-                icon: Icons.search_rounded,
-                loading: _busy,
-                onTap: _search,
-              ),
-            ]),
+            left: AppSpace.lg, right: AppSpace.lg, bottom: pad.bottom + AppSpace.md,
+            child: SearchBarButton(label: 'Axtar', onTap: _search, busy: _busy, progress: _progress),
           ),
         ]),
       ),

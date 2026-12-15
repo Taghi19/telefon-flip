@@ -6,6 +6,8 @@ import '../search_service.dart';
 import '../ui.dart';
 import 'detail_screen.dart';
 import 'market_card.dart';
+import 'detail_parts.dart';
+import 'listing_parts.dart';
 
 String ago(DateTime? t) {
   if (t == null) return '';
@@ -112,90 +114,25 @@ class ListingCard extends StatelessWidget {
       for (final r in l.redFlags) Pill(r, color: context.palette.red),
       for (final w in l.warnings) Pill(w, color: context.palette.orange),
     ];
-    return Tilt3D(
-      onTap: () => Navigator.of(context).push(fadeScaleRoute(DetailScreen(listing: l, heroTag: '$heroPrefix${l.uid}', generic: generic))),
-      child: Glass(
-        padding: const EdgeInsets.all(AppSpace.md),
-        borderColor: l.redFlags.isNotEmpty ? fade(context.palette.red, .35) : null,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Hero(
-              tag: '$heroPrefix${l.uid}',
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: SizedBox(width: 84, height: 84, child: netImage(l.thumb)),
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                      child: Text(l.modelKey ?? l.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, height: 1.25)),
-                    ),
-                    ListenableBuilder(
-                      listenable: Favorites.instance,
-                      builder: (context, _) => Transform.translate(
-                        offset: const Offset(6, -6),
-                        child: HeartButton(
-                          size: 20,
-                          saved: Favorites.instance.isSaved(l),
-                          onTap: () async {
-                            final s = await Favorites.instance.toggle(l);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(SnackBar(
-                                    duration: const Duration(milliseconds: 1200),
-                                    content: Text(s ? 'Saxlanıldı' : 'Saxlanılanlardan silindi')));
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 4),
-                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    Text('${l.price} ₼', style: context.type.priceM),
-                    const SizedBox(width: AppSpace.sm),
-                    if (l.median != null)
-                      Flexible(
-                        child: Text('bazar ~${l.median!.round()} ₼',
-                            overflow: TextOverflow.ellipsis,
-                            style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
-                      ),
-                    const Spacer(),
-                    if (d != null) DiscountBadge(d),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(
-                    [l.source.label, if (l.city.isNotEmpty) l.city, ago(l.updatedAt)].where((e) => e.isNotEmpty).join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.type.caption,
-                  ),
-                  if (flags.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(spacing: 4, runSpacing: 4, children: [
-                        ...flags.take(2),
-                        if (flags.length > 2) Pill('+${flags.length - 2}', color: context.palette.muted),
-                      ]),
-                    ),
-                  MarketPills(listing: l),
-                  if (extra != null) extra!,
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ListingTile(
+      title: l.modelKey ?? l.title,
+      price: '${l.price} ₼',
+      image: l.thumb,
+      heroTag: '$heroPrefix${l.uid}',
+      meta: [l.source.label, l.city, ago(l.updatedAt)].where((e) => e.isNotEmpty).join(' · '),
+      market: l.median == null ? null : 'Bazar ~${l.median!.round()} ₼',
+      discount: d,
+      flags: flags,
+      hasRisk: l.redFlags.isNotEmpty,
+      onTap: () => Navigator.of(context).push(fadeScaleRoute(
+        DetailScreen(listing: l, heroTag: '$heroPrefix${l.uid}', generic: generic))),
+      save: CardSaveButton(
+        listenable: Favorites.instance, isSaved: () => Favorites.instance.isSaved(l),
+        onToggle: () => Favorites.instance.toggle(l)),
+      extra: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        MarketPills(listing: l),
+        if (extra != null) extra!,
+      ]),
     );
   }
 }

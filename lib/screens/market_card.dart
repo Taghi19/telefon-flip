@@ -39,7 +39,7 @@ class _MarketIntelCardState extends State<MarketIntelCard> {
       rows.add(_row(
         Icons.sell_rounded,
         context.palette.cyan,
-        'Real satış: ~${m.sold} ₼',
+        'Son elan qiyməti: ~${m.sold} ₼',
         '${m.soldN} elan yox olub (son 45 gün)${m.ask != null ? ' · elanlarda ~${m.ask} ₼' : ''}',
         trailing: diff.abs() < 10
             ? null

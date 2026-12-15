@@ -307,8 +307,9 @@ class CompareToggle<T> extends StatelessWidget {
         listenable: list,
         builder: (context, _) {
           final on = list.contains(item);
-          return GestureDetector(
-            onTap: () {
+          return IconButton(
+            tooltip: on ? 'Müqayisədən çıxar' : 'Müqayisəyə əlavə et',
+            onPressed: () {
               HapticFeedback.lightImpact();
               final r = list.toggle(item);
               final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
@@ -330,13 +331,7 @@ class CompareToggle<T> extends StatelessWidget {
                 ));
               }
             },
-            child: Glass(
-              blur: true,
-              radius: 16,
-              padding: const EdgeInsets.all(10),
-              borderColor: on ? fade(context.palette.cyan, .8) : null,
-              child: Icon(Icons.compare_arrows_rounded, size: 20, color: on ? context.palette.cyan : context.palette.text),
-            ),
+            icon: Icon(Icons.balance_rounded, color: on ? context.palette.green : context.palette.text),
           );
         },
       );

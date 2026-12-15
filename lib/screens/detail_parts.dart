@@ -430,13 +430,15 @@ class DetailGallery extends StatefulWidget {
   const DetailGallery({
     super.key,
     required this.photos,
-    this.actions = const [],
+    this.actions,
+    this.heroTag, this.thumbnail,
     this.onOpen,
     this.loading = false,
     this.height = 300,
   });
   final List<String> photos;
-  final List<Widget> actions;
+  final List<Widget>? actions;
+  final String? heroTag, thumbnail;
   final void Function(int index)? onOpen;
   final bool loading;
   final double height;
@@ -448,38 +450,48 @@ class DetailGallery extends StatefulWidget {
 class _DetailGalleryState extends State<DetailGallery> {
   int _page = 0;
 
+  Widget _image(String? url, int index) {
+    final image = Stack(fit: StackFit.expand, children: [
+      if (index == 0 && widget.thumbnail != null && widget.thumbnail != url)
+        netImage(widget.thumbnail),
+      netImage(url),
+    ]);
+    return widget.heroTag != null && index == 0 ? Hero(tag: widget.heroTag!, child: image) : image;
+  }
+
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final photos = widget.photos;
     return SizedBox(
-      height: widget.height + top,
+      height: widget.actions == null ? null : widget.height + top,
       child: Stack(children: [
         Positioned.fill(
           child: ColoredBox(
             color: context.palette.bg2,
             child: photos.isEmpty
-                ? Center(child: Icon(Icons.image_outlined, color: context.palette.faint, size: 32))
+                ? (widget.loading && widget.thumbnail == null
+                    ? const Skeleton() : _image(widget.thumbnail, 0))
                 : PageView.builder(
                     itemCount: photos.length,
                     onPageChanged: (i) => setState(() => _page = i),
                     itemBuilder: (_, i) => GestureDetector(
                       onTap: widget.onOpen == null ? null : () => widget.onOpen!(i),
-                      child: netImage(photos[i]),
+                      child: _image(photos[i], i),
                     ),
                   ),
           ),
         ),
-        Positioned(
+        if (widget.actions != null) Positioned(
           top: top + 8,
           left: AppSpace.lg,
           right: AppSpace.lg,
           child: Row(children: [
             const GlassBackButton(),
             const Spacer(),
-            for (var i = 0; i < widget.actions.length; i++) ...[
+            for (var i = 0; i < widget.actions!.length; i++) ...[
               if (i > 0) const SizedBox(width: AppSpace.sm),
-              widget.actions[i],
+              widget.actions![i],
             ],
           ]),
         ),
@@ -490,21 +502,20 @@ class _DetailGalleryState extends State<DetailGallery> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
-                color: fade(context.palette.bg1, .75),
+                color: fade(AppColors.onPhoto, .9),
                 borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
               child: Text('${_page + 1}/${photos.length}',
                   style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: context.palette.text, fontFeatures: AppText.tab)),
+                      fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.photo, fontFeatures: AppText.tab)),
             ),
           ),
-        if (widget.loading) const LoadingRows(count: 2),
+
       ]),
     );
   }
 }
 
-/// Qalereyanın üstündəki 38×38 düymə.
 class SquareIconButton extends StatelessWidget {
   const SquareIconButton({super.key, required this.icon, required this.onTap, required this.label});
   final IconData icon;
@@ -512,23 +523,10 @@ class SquareIconButton extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: label,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: AppSize.tap,
-            height: AppSize.tap,
-            decoration: BoxDecoration(
-              color: fade(context.palette.bg1, .72),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: context.palette.border, width: .8),
-            ),
-            child: Icon(icon, size: 19, color: context.palette.text),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => IconButton(
+    tooltip: label, onPressed: onTap,
+    icon: Icon(icon, color: context.palette.text),
+  );
 }
 
 /// Şəkillərə tam ekran baxış.
@@ -562,7 +560,7 @@ class DetailBottomBar extends StatelessWidget {
     required this.onToggleSave,
     required this.openLabel,
     required this.onOpen,
-    this.openIcon = Icons.open_in_new_rounded,
+    this.openIcon = Icons.north_east_rounded,
   });
   final Listenable listenable;
   final bool Function() isSaved;
@@ -572,64 +570,66 @@ class DetailBottomBar extends StatelessWidget {
   final IconData openIcon;
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: context.palette.bg2,
-          border: Border(top: BorderSide(color: context.palette.border, width: .5)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.lg, 10, AppSpace.lg, 10),
-            child: Row(children: [
-              ListenableBuilder(
-                listenable: listenable,
-                builder: (context, _) {
-                  final saved = isSaved();
-                  return Semantics(
-                    button: true,
-                    label: saved ? 'Saxlanılıb' : 'Saxla',
-                    child: GestureDetector(
-                      onTap: () async {
-                        HapticFeedback.lightImpact();
-                        final s = await onToggleSave();
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(SnackBar(
-                            duration: const Duration(milliseconds: 1200),
-                            content: Text(s ? 'Saxlanıldı' : 'Saxlanılanlardan silindi'),
-                          ));
-                      },
-                      child: Container(
-                        height: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-                        decoration: BoxDecoration(
-                          color: context.palette.card,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: saved ? fade(context.palette.green, .5) : context.palette.border),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                              size: 20, color: saved ? context.palette.green : context.palette.text),
-                          const SizedBox(width: 6),
-                          Text(saved ? 'Saxlanılıb' : 'Saxla',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
-                                  color: saved ? context.palette.green : context.palette.text)),
-                        ]),
-                      ),
-                    ),
-                  );
-                },
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: p.bg1, border: Border(top: BorderSide(color: p.border))),
+      child: SafeArea(top: false, child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
+        child: ListenableBuilder(
+          listenable: listenable,
+          builder: (context, _) {
+            final saved = isSaved();
+            final save = OutlinedButton.icon(
+              onPressed: () async {
+                HapticFeedback.lightImpact();
+                final result = await onToggleSave();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(
+                    duration: const Duration(milliseconds: 1200),
+                    content: Text(result ? 'Saxlanıldı' : 'Saxlanılanlardan silindi'),
+                  ));
+              },
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, AppSize.action),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.md),
+                foregroundColor: saved ? p.green : p.text,
+                side: BorderSide(color: saved ? p.green : p.faint),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
               ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(child: GradientButton(label: openLabel, icon: openIcon, onTap: onOpen)),
-            ]),
-          ),
+              icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded),
+              label: Text(saved ? 'Saxlanılıb' : 'Saxla'),
+            );
+            final open = FilledButton(
+              onPressed: () { HapticFeedback.lightImpact(); onOpen(); },
+              style: FilledButton.styleFrom(
+                foregroundColor: p.onGreen, backgroundColor: p.primary,
+                minimumSize: const Size(0, AppSize.action),
+                padding: const EdgeInsets.all(AppSpace.md),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+              ),
+              child: Semantics(label: openLabel, excludeSemantics: true,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Flexible(child: Text('Saytda aç', textAlign: TextAlign.center,
+                    style: context.type.body.copyWith(color: p.onGreen, fontWeight: FontWeight.w700))),
+                  const SizedBox(width: AppSpace.sm),
+                  Icon(openIcon, size: AppSize.icon),
+                ])),
+            );
+            if (context.largeType || MediaQuery.sizeOf(context).width < 340) {
+              return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [save, const SizedBox(height: AppSpace.sm), open]);
+            }
+            return Row(children: [
+              Expanded(flex: 4, child: save), const SizedBox(width: AppSpace.sm), Expanded(flex: 6, child: open),
+            ]);
+          },
         ),
-      );
+      )),
+    );
+  }
 }
 
 /// Ümumi baxış kartı: rəngli nişan + bir cümlə səbəb.

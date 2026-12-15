@@ -89,7 +89,7 @@ class _InspectorCardState extends State<InspectorCard> {
             Icon(Icons.document_scanner_rounded, color: context.palette.cyan, size: 20),
             const SizedBox(width: 8),
             const Expanded(
-              child: Text('AI DISPLAY INSPECTION',
+              child: Text('Ekran və hissələr',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: 1.1)),
             ),
             if (rec != null && !_busy)
