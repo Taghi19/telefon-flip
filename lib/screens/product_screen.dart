@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models.dart';
 import '../product_search.dart';
 import '../ui.dart';
+import 'detail_parts.dart';
 import 'results_screen.dart' show ListingCard;
 
 /// "Axtar" tabı: istənilən məhsulu tap.az və lalafo-da axtarır,
@@ -123,7 +124,7 @@ class _ProductScreenState extends State<ProductScreen> {
         isScrollControlled: true,
         useSafeArea: true,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSheet) => Padding(
+          builder: (ctx, setSheet) => SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
                 AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg + MediaQuery.viewInsetsOf(ctx).bottom),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -227,54 +228,50 @@ class _ProductScreenState extends State<ProductScreen> {
     return Scaffold(
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
-        child: ListView(
+        child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, pad.bottom + 90),
-          children: [
-            const ScreenTitle('Axtar', subtitle: 'İstənilən məhsul · tap.az + lalafo'),
-            const SizedBox(height: AppSpace.sm),
-            _searchField(),
-            if (_busy) ...[
-              const SizedBox(height: 48),
-              const LoadingRows(count: 2),
-              const SizedBox(height: AppSpace.md),
-              Center(child: Text('"$_query" axtarılır...', style: context.type.footnote)),
-            ] else if (!hasResults)
-              ..._startView()
-            else ...[
-              for (final e in _errors)
-                Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: ErrorState(message: e)),
-              const SizedBox(height: AppSpace.md),
-              _filters(),
-              if (_stats != null) ...[
-                const SectionHeader('Ortaq qiymət'),
-                _StatsCard(stats: _stats!, query: _query!),
-              ],
-              SectionHeader(
-                '${_items.length} elan',
-                trailing: GestureDetector(
-                  onTap: _sortSheet,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(_sortNames[_sort]!, style: context.type.caption.copyWith(color: context.palette.green)),
-                    Icon(Icons.unfold_more_rounded, size: 16, color: context.palette.green),
-                  ]),
-                ),
-              ),
-              if (_items.isEmpty)
-                EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'Elan tapılmadı',
-                  message: _raw.isEmpty
-                      ? 'Başqa söz yoxla'
-                      : '${_raw.length} elan süzgəcdən keçmədi — "Dəqiq" və ya "Aksessuarsız"-ı söndür',
-                )
-              else
-                for (final l in _items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                    child: ListingCard(l: l, heroPrefix: 'p', generic: true),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top + AppSpace.md, AppSpace.lg, AppSpace.md),
+              sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const TabHeader(icon: Icons.search_rounded, title: 'Axtar',
+                    subtitle: 'İstənilən məhsul · tap.az + lalafo'),
+                const SizedBox(height: AppSpace.lg),
+                _searchField(),
+                if (_busy) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  Text('"$_query" axtarılır...', style: context.type.footnote),
+                  const LoadingRows(),
+                ] else if (!hasResults)
+                  ..._startView()
+                else ...[
+                  for (final e in _errors)
+                    Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: ErrorState(message: e)),
+                  const SizedBox(height: AppSpace.md),
+                  _filters(),
+                  if (_stats != null) ...[
+                    const SectionHeader('Ortaq qiymət'),
+                    _StatsCard(stats: _stats!, query: _query!),
+                  ],
+                  SectionHeader('${_items.length} elan', trailing: SortControl(
+                    label: _sortNames[_sort]!, onTap: _sortSheet)),
+                  if (_items.isEmpty) EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'Elan tapılmadı',
+                    message: _raw.isEmpty ? 'Başqa söz yoxla'
+                        : '${_raw.length} elan süzgəcdən keçmədi — "Dəqiq" və ya "Aksessuarsız"-ı söndür',
                   ),
-            ],
+                ],
+              ])),
+            ),
+            if (hasResults)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                sliver: SliverList.builder(itemCount: _items.length, itemBuilder: (context, index) =>
+                  Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                    child: ListingCard(l: _items[index], heroPrefix: 'p', generic: true))),
+              ),
+            SliverToBoxAdapter(child: SizedBox(height: pad.bottom + AppSpace.xl)),
           ],
         ),
       ),
@@ -350,12 +347,7 @@ class _ProductScreenState extends State<ProductScreen> {
     final priceLabel = _min == null && _max == null
         ? 'Qiymət'
         : '${_min ?? 0}–${_max != null ? '$_max' : '∞'} ₼';
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final c in [
+    return ChipStrip(children: [
             GlowChip(label: 'tap.az', selected: _tap, onTap: () => _toggle(() => _tap = !_tap)),
             GlowChip(label: 'lalafo', selected: _lal, onTap: () => _toggle(() => _lal = !_lal)),
             GlowChip(label: 'Dəqiq', selected: _exact, onTap: () => _toggle(() => _exact = !_exact)),
@@ -363,15 +355,9 @@ class _ProductScreenState extends State<ProductScreen> {
             GlowChip(
                 label: 'Yalnız şəxsi', selected: _onlyPrivate, onTap: () => _toggle(() => _onlyPrivate = !_onlyPrivate)),
             GlowChip(label: priceLabel, selected: _min != null || _max != null, onTap: _priceSheet),
-          ])
-            Padding(padding: const EdgeInsets.only(right: AppSpace.sm), child: c),
-        ],
-      ),
-    );
+    ]);
   }
 }
-
-// ───────────────────────── Statistika kartı ─────────────────────────
 
 class _StatsCard extends StatelessWidget {
   const _StatsCard({required this.stats, required this.query});
@@ -387,7 +373,7 @@ class _StatsCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(query, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.footnote),
         const SizedBox(height: 2),
-        Text('~${_p(s.median)}', style: context.type.priceXL),
+        Text('~${_p(s.median)}', style: context.type.priceL),
         Text('orta hesab ${_p(s.mean)} · ${s.count} elan əsasında',
             style: context.type.footnote.copyWith(fontFeatures: AppText.tab)),
         const SizedBox(height: AppSpace.lg),
