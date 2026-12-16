@@ -65,7 +65,7 @@ class ResultsScreen extends StatelessWidget {
                 Text(
                   [
                     '${result.scanned} elan yoxlanıldı',
-                    if (cheap > 0) '$cheap-i bazardan ≥15% ucuz',
+                    if (cheap > 0) '$cheap elan bazardan ≥15% ucuzdur',
                   ].join(' · '),
                   style: context.type.footnote,
                 ),
@@ -74,7 +74,7 @@ class ResultsScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(top: AppSpace.sm),
                     child: ErrorState(message: e),
                   ),
-                if (items.isEmpty)
+                if (items.isEmpty && (result.errors.isEmpty || result.scanned > 0))
                   const EmptyState(
                     icon: Icons.search_off_rounded,
                     title: 'Uyğun elan tapılmadı',
