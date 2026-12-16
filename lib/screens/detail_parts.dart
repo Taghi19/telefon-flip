@@ -137,7 +137,10 @@ class FilterSwitchRow extends StatelessWidget {
               if (sub != null) Text(sub!, style: context.type.caption),
             ]),
           ),
-          Switch.adaptive(value: value, activeTrackColor: context.palette.green, onChanged: enabled ? onChanged : null),
+          Semantics(
+            label: label,
+            child: Switch.adaptive(value: value, activeTrackColor: context.palette.green, onChanged: enabled ? onChanged : null),
+          ),
         ]),
       );
 }

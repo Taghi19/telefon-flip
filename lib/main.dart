@@ -48,7 +48,8 @@ class TelefonFlipApp extends StatelessWidget {
           final colors = context.palette;
           final overlay = colors.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
           return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: overlay.copyWith(systemNavigationBarColor: colors.bg2),
+            value: overlay.copyWith(systemNavigationBarColor: colors.bg2,
+                systemNavigationBarIconBrightness: colors.dark ? Brightness.light : Brightness.dark),
             child: ColoredBox(color: colors.bg1,
                 child: LockGate(child: child ?? const SizedBox())),
           );
@@ -116,7 +117,7 @@ class _HomeShellState extends State<HomeShell> {
             final children = [
               for (var i = 0; i < _tabs.length; i++)
                 ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: minWidth, minHeight: AppSize.tap),
+                  constraints: BoxConstraints(minWidth: minWidth < AppSize.tap ? AppSize.tap : minWidth, minHeight: AppSize.tap),
                   child: _NavItem(
                     icon: _tabs[i].$1, label: _tabs[i].$2,
                     active: i == _tab, compact: compact,
