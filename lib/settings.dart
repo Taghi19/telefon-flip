@@ -36,9 +36,9 @@ class AppSettings {
       final j = jsonDecode(s) as Map<String, dynamic>;
       Set<String> set(String k) => ((j[k] as List?) ?? const []).map((e) => '$e').toSet();
       return SearchFilters(
-        sources: set('sources').map((e) => Source.values.byName(e)).toSet(),
-        generations: set('generations'),
-        variants: set('variants'),
+        sources: j['sources'] == null ? null : set('sources').map((e) => Source.values.byName(e)).toSet(),
+        generations: j['generations'] == null ? null : set('generations'),
+        variants: j['variants'] == null ? null : set('variants'),
         storages: set('storages'),
         minPrice: j['minPrice'] as int?,
         maxPrice: j['maxPrice'] as int?,

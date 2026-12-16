@@ -25,7 +25,7 @@ class CompareRow {
     final nums = [for (final x in v) if (x != null) x];
     if (nums.length < 2) return null;
     final best = nums.reduce((a, b) => lowerIsBetter ? (a < b ? a : b) : (a > b ? a : b));
-    if (nums.every((x) => x == best)) return null;
+    if (nums.where((x) => x == best).length > 1) return null;
     return v.indexOf(best);
   }
 }
@@ -288,7 +288,7 @@ class PhoneCompareScreen extends StatelessWidget {
       );
 }
 
-String _pct(double d) => d >= 0 ? '${(d * 100).round()}% ucuz' : '${(-d * 100).round()}% baha';
+String _pct(double d) => d >= .995 && d < 1 ? '99%-dən çox ucuz' : d >= 0 ? '${(d * 100).round()}% ucuz' : '${(-d * 100).round()}% baha';
 
 String _risk(int red, int warn) {
   if (red == 0 && warn == 0) return 'yoxdur';

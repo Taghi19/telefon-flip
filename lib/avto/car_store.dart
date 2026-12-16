@@ -94,6 +94,7 @@ class CarStore extends ChangeNotifier {
 
   /// Axtarışda eyni elan yenidən gələndə sevimlidəki qiyməti yenilə
   Future<void> refreshFrom(List<CarListing> fresh) async {
+    carCompare.refreshFrom(fresh);
     await load();
     final byId = {for (final l in fresh) l.id: l};
     var changed = false;

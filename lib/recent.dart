@@ -75,6 +75,20 @@ class CompareList<T> extends ChangeNotifier {
     return true;
   }
 
+  void refreshFrom(Iterable<T> fresh) {
+    if (_items.isEmpty) return;
+    final byId = {for (final item in fresh) idOf(item): item};
+    var changed = false;
+    for (var i = 0; i < _items.length; i++) {
+      final key = idOf(_items[i]);
+      if (byId.containsKey(key)) {
+        _items[i] = byId[key] as T;
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
   void remove(T x) {
     _items.removeWhere((e) => idOf(e) == idOf(x));
     notifyListeners();
@@ -87,3 +101,4 @@ class CompareList<T> extends ChangeNotifier {
 }
 
 final phoneCompare = CompareList<Listing>((l) => l.uid);
+
