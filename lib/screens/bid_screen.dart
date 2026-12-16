@@ -332,7 +332,7 @@ class _BidScreenState extends State<BidScreen> {
   /// "Aldım": faktiki qazanılan bid → limitə yaz → jurnala keç
   Future<void> _bought(CatalogItem it, BidResult max) async {
     final s = store.settings;
-    final c = TextEditingController(text: max.maxBid.round().toString());
+    final c = TextEditingController(text: max.maxBid.toStringAsFixed(2));
     final bid = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -357,9 +357,16 @@ class _BidScreenState extends State<BidScreen> {
         ],
       ),
     );
-    if (bid == null || bid <= 0 || !mounted) return;
+    if (bid == null || !bid.isFinite || bid <= 0 || !mounted) return;
     final value = bid * (1 + s.salesTaxPct / 100) + s.usShip + max.cargo;
     final cu = customsFor(valueUsd: value, laptop: it.isLaptop, s: s);
+    final saved = await openDealSheet(
+      context,
+      name: it.name.replaceAll(' ★', ''),
+      buyUsd: bid,
+      costsAzn: (max.cargo + s.usShip + cu.duty) * s.usdAzn + cu.feeAzn + max.fixedAzn + bid * s.salesTaxPct / 100 * s.usdAzn,
+    );
+    if (!saved) return;
     s.addUsed(value);
     await store.saveSettings();
     if (!mounted) return;
@@ -367,12 +374,6 @@ class _BidScreenState extends State<BidScreen> {
     _snack(cu.duty > 0
         ? 'Gömrük ≈ \$${cu.duty.round()} + ${cu.feeAzn.round()} ₼. Limitdən qalıb: \$${s.freeLeftUsd.round()}'
         : 'Limitə sığdı. Bu ay qalıb: \$${s.freeLeftUsd.round()}');
-    await openDealSheet(
-      context,
-      name: it.name.replaceAll(' ★', ''),
-      buyUsd: bid,
-      costsAzn: (max.cargo + s.usShip + cu.duty) * s.usdAzn + cu.feeAzn + max.fixedAzn + bid * s.salesTaxPct / 100 * s.usdAzn,
-    );
   }
 
   static String _fmt(double v) => v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2);
@@ -388,6 +389,7 @@ class _BidScreenState extends State<BidScreen> {
       body: _loading
           ? const SafeArea(child: Padding(padding: EdgeInsets.all(AppSpace.lg), child: LoadingRows()))
           : GestureDetector(
+              excludeFromSemantics: true,
               onTap: () => FocusScope.of(context).unfocus(),
               child: ListView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
