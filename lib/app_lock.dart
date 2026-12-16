@@ -117,8 +117,11 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final locked = _locked;
-    return Stack(children: [
-      widget.child,
+    return Stack(fit: StackFit.expand, children: [
+      ExcludeSemantics(
+        excluding: locked != false,
+        child: ExcludeFocus(excluding: locked != false, child: widget.child),
+      ),
       if (locked != false)
         Positioned.fill(
           child: Listener(
