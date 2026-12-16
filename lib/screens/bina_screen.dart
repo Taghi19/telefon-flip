@@ -220,6 +220,7 @@ class _BinaScreenState extends State<BinaScreen> {
     final rooms = _rooms.where(f.roomIds.contains).toList();
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: Column(children: [
           Expanded(child: ListView(

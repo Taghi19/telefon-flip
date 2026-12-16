@@ -169,7 +169,7 @@ class HomeListing {
 
   String get url => '$_base$path';
 
-  bool get hasCoords => lat != null && lng != null;
+  bool get hasCoords => lat != null && lng != null && lat!.abs() <= 90 && lng!.abs() <= 180;
 
   /// Google Maps linki: koordinat varsa dəqiq nöqtə, yoxsa ünvanla axtarış.
   String get mapsUrl {
@@ -192,7 +192,7 @@ class HomeListing {
   String get subtitle => [location, if (city.isNotEmpty && city != 'Bakı') city].where((e) => e.isNotEmpty).join(', ');
 
   /// 1 m² qiyməti (yalnız satışda mənalıdır)
-  int? get perM2 => (deal == Deal.sale && area != null && area! > 0 && areaUnits.contains('m'))
+  int? get perM2 => (deal == Deal.sale && area != null && area! > 0 && const {'m²', 'm2', 'm^2'}.contains(areaUnits.trim().toLowerCase()))
       ? (price / area!).round()
       : null;
 
