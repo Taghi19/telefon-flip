@@ -28,6 +28,7 @@ const _sortNames = {
 class _ProductScreenState extends State<ProductScreen> {
   final _ctl = TextEditingController();
   bool _busy = false;
+  bool _loadedTap = false, _loadedLal = false;
   String? _query;
   List<Listing> _raw = [];
   List<String> _errors = [];
@@ -68,6 +69,8 @@ class _ProductScreenState extends State<ProductScreen> {
       _query = query;
       _errors = [];
     });
+    _loadedTap = _tap;
+    _loadedLal = _lal;
     final res = await ProductSearch.fetch(query, tap: _tap, lal: _lal);
     final recent = await ProductSearch.addRecent(query);
     if (!mounted) return;
@@ -92,9 +95,12 @@ class _ProductScreenState extends State<ProductScreen> {
       return true;
     }).toList();
     // Statistika qiymət süzgəcindən əvvəl: ortaq qiymət bütün bazara görədir
-    final stats = PriceStats.of(list);
+    bool comparable(Listing l) => ProductSearch.titleMatches(l, toks) &&
+        !ProductSearch.isAccessory(l, toks) && !l.warnings.contains(warnCopy);
+    final stats = PriceStats.of(list.where(comparable).toList());
     for (final l in list) {
-      l.median = stats?.median;
+      l.median = stats != null && comparable(l) && l.price >= stats.min && l.price <= stats.max
+          ? stats.median : null;
     }
     list = list.where((l) => (_min == null || l.price >= _min!) && (_max == null || l.price <= _max!)).toList();
     switch (_sort) {
@@ -114,7 +120,19 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   void _toggle(VoidCallback f) {
+    final oldTap = _tap;
+    final oldLal = _lal;
     f();
+    if (!_tap && !_lal) {
+      _tap = oldTap;
+      _lal = oldLal;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ən azı bir sayt seç.')));
+      return;
+    }
+    if (_query != null && ((_tap && !_loadedTap) || (_lal && !_loadedLal))) {
+      _search(_query);
+      return;
+    }
     _apply();
   }
 
@@ -227,6 +245,7 @@ class _ProductScreenState extends State<ProductScreen> {
     final hasResults = _query != null && !_busy;
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -255,7 +274,7 @@ class _ProductScreenState extends State<ProductScreen> {
                   ],
                   SectionHeader('${_items.length} elan', trailing: SortControl(
                     label: _sortNames[_sort]!, onTap: _sortSheet)),
-                  if (_items.isEmpty) EmptyState(
+                  if (_items.isEmpty && (_errors.isEmpty || _raw.isNotEmpty)) EmptyState(
                     icon: Icons.search_off_rounded,
                     title: 'Elan tapılmadı',
                     message: _raw.isEmpty ? 'Başqa söz yoxla'
