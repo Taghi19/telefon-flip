@@ -105,8 +105,10 @@ YALNIZ bu JSON formatında cavab ver, başqa heç nə yazma:
         throw Exception('Anthropic balansı bitib. console.anthropic.com → Billing → Buy credits.');
       }
       if (r.statusCode == 401) throw Exception('API açarı səhvdir. Ayarlarda yenisini yaz.');
-      throw Exception('AI xətası ${r.statusCode}: ${body.length > 300 ? body.substring(0, 300) : body}');
+      if (r.statusCode == 429) throw Exception('Çox sorğu göndərilib. Bir az sonra yenidən yoxla.');
+      throw Exception('AI xidməti cavab vermədi. Sonra yenidən yoxla.');
     }
+    try {
     final j = jsonDecode(body) as Map<String, dynamic>;
     final text = ((j['content'] as List)
             .where((b) => b['type'] == 'text')
@@ -120,9 +122,13 @@ YALNIZ bu JSON formatında cavab ver, başqa heç nə yazma:
     }
     final d = jsonDecode(text.substring(start, end + 1)) as Map<String, dynamic>;
     List<String> strs(dynamic v) => (v as List? ?? const []).map((e) => '$e').toList();
-    int? toInt(dynamic v) => v is num ? v.round() : int.tryParse('${v ?? ''}');
+    int? toInt(dynamic v) {
+      final n = num.tryParse('$v');
+      return n != null && n.isFinite && n > 0 ? n.round() : null;
+    }
+    final verdict = '${d['verdict']}'.trim().toUpperCase();
     return AiVerdict(
-      verdict: '${d['verdict'] ?? 'YOXLA'}'.toUpperCase(),
+      verdict: const {'AL', 'ALMA', 'YOXLA'}.contains(verdict) ? verdict : 'YOXLA',
       summary: '${d['summary'] ?? ''}',
       reasons: strs(d['reasons']),
       questions: strs(d['questions']),
@@ -130,5 +136,10 @@ YALNIZ bu JSON formatında cavab ver, başqa heç nə yazma:
       resalePrice: toInt(d['resale_price']),
       sellerMessage: d['seller_message'] is String ? d['seller_message'] as String : null,
     );
+    } on FormatException {
+      throw Exception('AI cavabı oxunmadı. Yenidən yoxla.');
+    } on TypeError {
+      throw Exception('AI cavabının formatı uyğun deyil.');
+    }
   }
 }
