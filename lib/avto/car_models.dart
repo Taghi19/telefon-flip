@@ -58,9 +58,10 @@ class CarListing {
 
   /// Qiymət tarixçəsi: əvvəllər görülən ən yüksək qiymət (endirim olubsa)
   int? previousPrice;
+  int? peakPrice;
   DateTime? firstSeen;
 
-  double? get discount => (median == null || median == 0) ? null : 1 - price / median!;
+  double? get discount => (median == null || median == 0) ? null : (median! - price) / median!;
 
   int? get priceDrop => (previousPrice != null && previousPrice! > price) ? previousPrice! - price : null;
 

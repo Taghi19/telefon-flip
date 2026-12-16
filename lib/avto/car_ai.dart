@@ -21,7 +21,7 @@ class VinInfo {
   final String? engine;
   final String? error;
 
-  bool get ok => make != null && make!.isNotEmpty;
+  bool get ok => error == null && make != null && make!.isNotEmpty;
 }
 
 class VinCheck {
@@ -38,14 +38,15 @@ class VinCheck {
     }
 
     final code = s('ErrorCode') ?? '0';
+    final liters = double.tryParse(s('DisplacementL') ?? '');
     return VinInfo(
       make: s('Make'),
       model: s('Model'),
       year: int.tryParse(s('ModelYear') ?? ''),
       country: s('PlantCountry'),
       body: s('BodyClass'),
-      engine: [s('DisplacementL'), s('FuelTypePrimary')].whereType<String>().join(' L · '),
-      error: code.startsWith('0') ? null : s('ErrorText'),
+      engine: [if (liters != null) '${liters.toStringAsFixed(1).replaceAll('.', ',')} L', s('FuelTypePrimary')].whereType<String>().join(' · '),
+      error: code == '0' ? null : 'VIN məlumatı təsdiqlənmədi (kod $code)',
     );
   }
 
@@ -60,7 +61,13 @@ class VinCheck {
         (make.startsWith('mercedes') && vm.startsWith('mercedes')) ||
         (make == 'vaz' && vm.contains('lada'));
     if (!sameMake) out.add('VIN-ə görə marka ${v.make}, elanda ${l.make}');
-    if (v.year != null && l.year != null && (v.year! - l.year!).abs() > 1) {
+    String norm(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final decoded = norm(v.model ?? '');
+    final listed = norm(l.model);
+    if (sameMake && decoded.isNotEmpty && listed.isNotEmpty && decoded != listed) {
+      out.add('VIN-ə görə model ${v.model}, elanda ${l.model}');
+    }
+    if (v.year != null && l.year != null && v.year != l.year) {
       out.add('VIN-ə görə il ${v.year}, elanda ${l.year}');
     }
     return out;
@@ -187,7 +194,8 @@ class CarAdvisor {
         throw Exception('Anthropic balansı bitib. console.anthropic.com → Billing → Buy credits.');
       }
       if (r.statusCode == 401) throw Exception('API açarı səhvdir. Ayarlarda yenisini yaz.');
-      throw Exception('AI xətası ${r.statusCode}: ${body.length > 300 ? body.substring(0, 300) : body}');
+      if (r.statusCode == 429) throw Exception('Çox sorğu göndərilib. Bir az sonra yenidən yoxla.');
+      throw Exception('AI xidməti cavab vermədi. Sonra yenidən yoxla.');
     }
     final j = jsonDecode(body) as Map<String, dynamic>;
     final toolUse = (j['content'] as List).firstWhere(
@@ -217,8 +225,8 @@ class CarAdvisor {
     findings.sort((a, b) => b.points.compareTo(a.points));
 
     return CarVerdict(
-      verdict: '${o['verdict'] ?? 'YOXLA'}',
-      maxPrice: (o['max_price'] as num?)?.toInt(),
+      verdict: const {'AL','ALMA','YOXLA'}.contains(o['verdict']) ? o['verdict'] as String : 'YOXLA',
+      maxPrice: o['max_price'] is num && o['max_price'] > 0 ? (o['max_price'] as num).toInt() : null,
       summary: '${o['summary'] ?? ''}',
       reasons: strs('reasons'),
       questions: strs('questions'),
