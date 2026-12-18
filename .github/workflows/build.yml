@@ -66,9 +66,37 @@ jobs:
         with:
           channel: stable
       - name: Build APK
+        env:
+          # Firebase faylının məzmunu (Settings -> Secrets -> Actions). Yoxdursa push söndürülür.
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           flutter create --org az.taghi --project-name telefon_flip --platforms android app
           rm -rf app/lib && cp -R lib app/lib && cp pubspec.yaml app/pubspec.yaml
+          # Push (FCM): yalnız Android. iOS build-inə toxunmur.
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            cp android_push/push.dart app/lib/push.dart
+            (cd app && flutter pub add firebase_core firebase_messaging)
+            sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application|' app/android/app/src/main/AndroidManifest.xml
+            python3 - <<'PY2'
+          import json, os
+          d = json.loads(os.environ['GOOGLE_SERVICES_JSON'])
+          pkg = 'az.taghi.telefon_flip'
+          cl = next(c for c in d['client'] if c['client_info']['android_client_info']['package_name'] == pkg)
+          pi = d['project_info']
+          v = {'google_app_id': cl['client_info']['mobilesdk_app_id'],
+               'gcm_defaultSenderId': pi['project_number'],
+               'google_api_key': cl['api_key'][0]['current_key'],
+               'project_id': pi['project_id']}
+          if pi.get('storage_bucket'):
+              v['google_storage_bucket'] = pi['storage_bucket']
+          x = ''.join(f'  <string name="{k}" translatable="false">{val}</string>\n' for k, val in v.items())
+          open('app/android/app/src/main/res/values/firebase.xml', 'w').write(
+              '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' + x + '</resources>\n')
+          print('push: Firebase konfiqurasiyası yazıldı, layihə =', pi['project_id'])
+          PY2
+          else
+            echo "GOOGLE_SERVICES_JSON yoxdur: APK push-suz yığılır"
+          fi
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' app/android/app/src/main/AndroidManifest.xml
           find app/android -name MainActivity.kt -exec sed -i 's/FlutterActivity/FlutterFragmentActivity/g' {} +
           python3 - <<'PY'
