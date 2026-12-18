@@ -142,11 +142,25 @@ class CarPriceHistory {
     final s = (await SharedPreferences.getInstance()).getString(_key);
     if (s == null) return;
     try {
-      _data = (jsonDecode(s) as Map).map((k, v) => MapEntry(
-            '$k',
-            [for (final e in v as List) [(e as List)[0] as int, e[1] as int]],
-          ));
-    } catch (_) {}
+      final decoded = jsonDecode(s) as Map;
+      for (final entry in decoded.entries) {
+        final rows = <List<int>>[];
+        if (entry.value is List) {
+          for (final row in entry.value as List) {
+            if (row is List && row.length >= 2 &&
+                row[0] is int && row[1] is int && row[1] > 0 &&
+                row[0] <= _day(DateTime.now())) {
+              rows.add([row[0] as int, row[1] as int]);
+            }
+          }
+        }
+        rows.sort((a, b) => a[0].compareTo(b[0]));
+        _data['${entry.key}'] = rows;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (!prefs.containsKey('${_key}_recovery')) {
+        await prefs.setString('${_key}_recovery', s);
+      }    } catch (_) {}
   }
 
   static int _day(DateTime t) => t.millisecondsSinceEpoch ~/ 86400000;
@@ -218,7 +232,7 @@ Future<CarSearchResult> searchCars(CarFilters f, {void Function(String)? onProgr
     if (f.minDiscount > 0) {
       final d = l.discount;
       // Ortası bilinməyənlər yalnız qiyməti enibsə göstərilir
-      if (d == null) return l.priceDrop != null;
+      if (d == null) return false;
       if (d * 100 + 1e-9 < f.minDiscount) return false;
     }
     return true;

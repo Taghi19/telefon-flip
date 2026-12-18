@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'storage_recovery.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,7 +77,7 @@ class Journal extends ChangeNotifier {
     final s = p.getString(_key);
     if (s != null) {
       try {
-        deals.addAll((jsonDecode(s) as List).map((e) => Deal.fromJson(e as Map<String, dynamic>)));
+        deals.addAll(await readStoredList(p, _key, Deal.fromJson));
       } catch (_) {}
     }
     notifyListeners();

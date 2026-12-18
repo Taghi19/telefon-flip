@@ -69,6 +69,8 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (_) {
       if (!l.warnings.contains(warnDetailFailed)) l.warnings.add(warnDetailFailed);
     }
+    await Favorites.instance.refreshFrom([l]);
+    await RecentPhones.instance.refresh(l);
     if (mounted) setState(() => _loading = false);
   }
 
@@ -107,6 +109,9 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     if (l.redFlags.isNotEmpty) {
       return (context.palette.red, Icons.gpp_bad_rounded, 'Riskli', l.redFlags.first);
+    }
+    if (_loading || l.warnings.contains(warnDetailFailed)) {
+      return (context.palette.orange, Icons.help_outline_rounded, 'Yoxla', 'Elanın təsviri tam yoxlanılmayıb');
     }
     if (d == null || l.median == null) {
       return (

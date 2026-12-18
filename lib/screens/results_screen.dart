@@ -1,3 +1,4 @@
+import '../recent.dart';
 import 'package:flutter/material.dart';
 
 import '../favorites.dart';
@@ -108,7 +109,12 @@ class ListingCard extends StatelessWidget {
   final bool generic;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([Favorites.instance, RecentPhones.instance]),
+    builder: (context, _) => _buildCard(context),
+  );
+
+  Widget _buildCard(BuildContext context) {
     final d = l.discount;
     final flags = [
       for (final r in l.redFlags) Pill(r, color: context.palette.red),

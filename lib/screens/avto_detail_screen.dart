@@ -54,14 +54,15 @@ class _AvtoDetailScreenState extends State<AvtoDetailScreen> {
 
   Future<void> _loadDetails() async {
     if (l.detailsLoaded) {
-      if (l.vin != null) _decodeVin();
+      if (mounted && l.vin != null) _decodeVin();
       return;
     }
     setState(() => _loading = true);
     try {
       await TurboAz.loadDetails(l);
       analyzeCar(l);
-      if (l.vin != null) _decodeVin();
+      await CarStore.instance.refreshFrom([l]);
+      if (mounted && l.vin != null) _decodeVin();
     } catch (e) {
       _loadError = '$e'.replaceFirst('Exception: ', '');
     }

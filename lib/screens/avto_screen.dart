@@ -680,7 +680,12 @@ class CarCard extends StatelessWidget {
   final Widget? extra;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: CarStore.instance,
+    builder: (context, _) => _buildCard(context),
+  );
+
+  Widget _buildCard(BuildContext context) {
     final d = l.discount;
     final flags = <Widget>[
       if (l.isNew) Pill('yeni', color: context.palette.green),

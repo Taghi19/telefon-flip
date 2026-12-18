@@ -207,7 +207,7 @@ class _DeepLinkScreenState extends State<DeepLinkScreen> {
     try {
       final l = await DeepLinks.load(widget.source, widget.id);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(fadeScaleRoute(DetailScreen(
+      Navigator.of(context).replace(oldRoute: ModalRoute.of(context)!, newRoute: fadeScaleRoute(DetailScreen(
         listing: l,
         heroTag: 'dl${l.uid}',
         generic: l.modelKey == null,

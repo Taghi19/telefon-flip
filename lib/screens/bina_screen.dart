@@ -453,6 +453,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
   int _total = 0;
   String? _cursor;
   bool _hasNext = true;
+  int _searchGeneration = 0;
   bool _loading = false;
   String? _error;
   final _scroll = ScrollController();
@@ -474,26 +475,31 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
 
   Future<void> _more() async {
     if (_loading || !_hasNext) return;
+    final generation = _searchGeneration;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final p = await BinaAz.search(widget.filters, cursor: _cursor);
+      if (!mounted || generation != _searchGeneration) return;
       _total = p.total;
       _cursor = p.cursor;
       _hasNext = p.hasNext && p.items.isNotEmpty;
       _items.addAll(p.items.where((l) => _seen.add(l.id)));
       HomeStore.instance.refreshFrom(p.items);
     } catch (e) {
+      if (!mounted || generation != _searchGeneration) return;
       _error = '$e'.replaceFirst('Exception: ', '');
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted && generation == _searchGeneration) setState(() => _loading = false);
   }
 
   void _resort(String s) {
     if (widget.filters.sort == s) return;
     widget.filters.sort = s;
+    _searchGeneration++;
+    _loading = false;
     setState(() {
       _items.clear();
       _seen.clear();

@@ -98,7 +98,7 @@ YALNIZ bu JSON formatında cavab ver, başqa heç nə yazma:
           {'role': 'user', 'content': content}
         ],
       }),
-    );
+    ).timeout(const Duration(seconds: 45)).timeout(const Duration(seconds: 45));
     final body = utf8.decode(r.bodyBytes);
     if (r.statusCode != 200) {
       if (body.contains('credit balance')) {
