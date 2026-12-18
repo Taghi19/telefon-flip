@@ -58,6 +58,9 @@ class DeepLinks {
     return (source: src, id: id);
   }
 
+  /// Push bildirişindən gələn linki açır (Android).
+  static void open(Uri u) => _handle(u);
+
   static void _handle(Uri u) {
     final p = parse(u);
     if (p == null) return;

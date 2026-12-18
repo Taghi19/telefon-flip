@@ -7,6 +7,7 @@ import 'bina/bina.dart';
 import 'deep_link.dart';
 import 'favorites.dart';
 import 'market_intel.dart';
+import 'push.dart';
 import 'recent.dart';
 import 'screens/avto_screen.dart';
 import 'screens/bid_screen.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
   MarketIntel.instance.load();
   DeepLinks.init();
   runApp(const TelefonFlipApp());
+  initPush(); // iOS-da heç nə etmir
 }
 
 class TelefonFlipApp extends StatelessWidget {
