@@ -36,7 +36,7 @@ class _SearchScreenState extends State<SearchScreen> {
     'Air': 'Air',
     'mini': 'mini',
   };
-  static const _storages = ['128GB', '256GB', '512GB', '1TB'];
+  static const _storages = ['128GB', '256GB', '512GB', '1TB', '2TB'];
   static const _ages = {6: '6 saat', 24: '1 gün', 48: '2 gün', 168: '1 həftə', 0: 'Hamısı'};
 
   @override
@@ -306,6 +306,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: Column(children: [
           Expanded(child: ListView(

@@ -238,6 +238,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
     final on = !_busy;
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: Column(children: [
           Expanded(child: ListView(
@@ -572,7 +573,7 @@ class _AvtoResultsScreenState extends State<AvtoResultsScreen> {
                 subtitle: [
                   '${widget.result.scanned} elana baxıldı',
                   if (newCount > 0) '$newCount yeni',
-                  if (cheapCount > 0) '$cheapCount-i bazardan ≥10% ucuz',
+                  if (cheapCount > 0) '$cheapCount elan bazardan ≥10% ucuzdur',
                 ].join(' · '),
                 errors: widget.result.errors,
               ),
@@ -679,7 +680,12 @@ class CarCard extends StatelessWidget {
   final Widget? extra;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: CarStore.instance,
+    builder: (context, _) => _buildCard(context),
+  );
+
+  Widget _buildCard(BuildContext context) {
     final d = l.discount;
     final flags = <Widget>[
       if (l.isNew) Pill('yeni', color: context.palette.green),

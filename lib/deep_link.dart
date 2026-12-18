@@ -40,10 +40,11 @@ class DeepLinks {
 
   static ({Source source, String id})? parse(Uri u) {
     String? s, id;
-    if (u.scheme == 'telefonflip' && u.host == 'elan' && u.pathSegments.length >= 2) {
+    if (u.scheme == 'telefonflip' && u.host == 'elan' && u.pathSegments.length == 2) {
       s = u.pathSegments[0];
       id = u.pathSegments[1];
-    } else {
+    } else if (u.scheme == 'https' && u.host == 'taghi19.github.io' &&
+        const {'/telefon-flip/o', '/telefon-flip/o/', '/telefon-flip/o.html'}.contains(u.path)) {
       s = u.queryParameters['s'];
       id = u.queryParameters['id'];
     }
@@ -108,8 +109,10 @@ class DeepLinks {
     final m = _nextData.firstMatch(utf8.decode(r.bodyBytes));
     if (m == null) throw Exception('tap.az səhifəsi oxunmadı');
     final state = jsonDecode(m.group(1)!)['props']?['pageProps']?['apolloState'] as Map?;
-    final ad = state?.values.firstWhere((v) => v is Map && v['__typename'] == 'Ad', orElse: () => null) as Map?;
-    if (ad == null) throw AdGoneException();
+    final ad = findTapAd(state, id);
+    if (ad == null || (ad['id'] == null && ad['legacyResourceId'] == null && ad['path'] == null)) {
+      throw AdGoneException();
+    }
 
     String? sim;
     for (final p in (ad['properties'] as List? ?? const [])) {
@@ -150,6 +153,9 @@ class DeepLinks {
     if (r.statusCode == 404 || r.statusCode == 410) throw AdGoneException();
     if (r.statusCode != 200) throw Exception('lalafo ${r.statusCode}');
     final i = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    if (i['id'] != null && '${i['id']}' != id) throw AdGoneException();
+    final pathId = RegExp(r'id-(\d+)(?:[/?#]|$)').firstMatch('${i['url'] ?? ''}')?.group(1);
+    if (pathId != null && pathId != id) throw AdGoneException();
     final imgs = <String>[];
     for (final im in (i['images'] as List? ?? const [])) {
       if (im is Map) {
@@ -165,7 +171,7 @@ class DeepLinks {
       source: Source.lalafo,
       id: id,
       title: (i['title'] ?? '').toString(),
-      price: ((i['price'] ?? 0) as num? ?? 0).round(),
+      price: num.tryParse('${i['price']}')?.round() ?? 0,
       url: path.startsWith('http') ? path : 'https://lalafo.az$path',
       isShop: i['user']?['pro'] == true,
       city: (i['city'] ?? '').toString(),
@@ -201,7 +207,7 @@ class _DeepLinkScreenState extends State<DeepLinkScreen> {
     try {
       final l = await DeepLinks.load(widget.source, widget.id);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(fadeScaleRoute(DetailScreen(
+      Navigator.of(context).replace(oldRoute: ModalRoute.of(context)!, newRoute: fadeScaleRoute(DetailScreen(
         listing: l,
         heroTag: 'dl${l.uid}',
         generic: l.modelKey == null,

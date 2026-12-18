@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import '../storage_recovery.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,11 +52,11 @@ class CarStore extends ChangeNotifier {
     try {
       final f = p.getString(_favKey);
       if (f != null) {
-        _fav.addAll((jsonDecode(f) as List).map((e) => SavedCar.fromJson(e as Map<String, dynamic>)));
+        _fav.addAll(await readStoredList(p, _favKey, SavedCar.fromJson));
       }
       final r = p.getString(_recentKey);
       if (r != null) {
-        _recent.addAll((jsonDecode(r) as List).map((e) => CarListing.fromJson(e as Map<String, dynamic>)));
+        _recent.addAll(await readStoredList(p, _recentKey, CarListing.fromJson));
       }
     } catch (_) {}
     notifyListeners();
@@ -94,13 +95,21 @@ class CarStore extends ChangeNotifier {
 
   /// Axtarışda eyni elan yenidən gələndə sevimlidəki qiyməti yenilə
   Future<void> refreshFrom(List<CarListing> fresh) async {
+    carCompare.refreshFrom(fresh);
     await load();
     final byId = {for (final l in fresh) l.id: l};
     var changed = false;
     for (var i = 0; i < _fav.length; i++) {
       final f = byId[_fav[i].car.id];
-      if (f != null && f.price != _fav[i].car.price) {
+      if (f != null) {
         _fav[i] = SavedCar(car: f, savedAt: _fav[i].savedAt, savedPrice: _fav[i].savedPrice);
+        changed = true;
+      }
+    }
+    for (var i = 0; i < _recent.length; i++) {
+      final freshItem = byId[_recent[i].id];
+      if (freshItem != null) {
+        _recent[i] = freshItem;
         changed = true;
       }
     }

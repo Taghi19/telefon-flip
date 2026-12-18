@@ -62,13 +62,15 @@ class _DetailScreenState extends State<DetailScreen> {
       final keep = List<String>.from(l.warnings);
       analyzeText(l);
       l.warnings.addAll(keep.where((w) => !l.warnings.contains(w)));
-      scamCheck(l);
+      if (!widget.generic || l.median != null) scamCheck(l);
     } on AdGoneException {
       l.warnings.remove(warnDetailFailed);
       if (!l.warnings.contains(warnAdGone)) l.warnings.add(warnAdGone);
     } catch (_) {
       if (!l.warnings.contains(warnDetailFailed)) l.warnings.add(warnDetailFailed);
     }
+    await Favorites.instance.refreshFrom([l]);
+    await RecentPhones.instance.refresh(l);
     if (mounted) setState(() => _loading = false);
   }
 
@@ -108,12 +110,15 @@ class _DetailScreenState extends State<DetailScreen> {
     if (l.redFlags.isNotEmpty) {
       return (context.palette.red, Icons.gpp_bad_rounded, 'Riskli', l.redFlags.first);
     }
+    if (_loading || l.warnings.contains(warnDetailFailed)) {
+      return (context.palette.orange, Icons.help_outline_rounded, 'Yoxla', 'Elanın təsviri tam yoxlanılmayıb');
+    }
     if (d == null || l.median == null) {
       return (
         context.palette.muted,
         Icons.help_outline_rounded,
         'Bazar məlumatı yoxdur',
-        widget.generic ? 'Ortaq qiymət hesablanmadı — elan azdır' : 'Bu model üçün orta qiymət tapılmadı — AI ilə yoxla'
+        widget.generic ? 'Müqayisə üçün kifayət qədər oxşar elan yoxdur' : 'Bu model üçün orta qiymət tapılmadı — AI ilə yoxla'
       );
     }
     final diff = (l.median! - l.price).round();

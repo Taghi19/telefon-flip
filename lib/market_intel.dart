@@ -83,13 +83,40 @@ class MarketIntel extends ChangeNotifier {
     return m is Map<String, dynamic> ? ListingIntel(m) : null;
   }
 
+  Map<String, dynamic> _validated(String raw) {
+    final data = jsonDecode(raw);
+    if (data is! Map<String, dynamic> || data['models'] is! Map || data['listings'] is! Map) {
+      throw const FormatException('Bazar məlumatı natamamdır');
+    }
+    final time = DateTime.tryParse('${data['updated']}');
+    if (time == null || time.isAfter(DateTime.now().add(const Duration(minutes: 5)))) {
+      throw const FormatException('Yenilənmə vaxtı yanlışdır');
+    }
+    for (final group in ['models', 'listings']) {
+      for (final row in (data[group] as Map).values) {
+        if (row is! Map) throw const FormatException();
+        for (final k in const ['n','ask','sold','sold_n','days','fast_h','fast_n','seller_n','relist','dup']) {
+          final value = row[k];
+          if (value != null && (value is! num || !value.isFinite || value < 0)) throw const FormatException();
+        }
+        for (final key in const ['drops','relist_prices']) {
+          final list = row[key];
+          if (list != null && (list is! List || list.any((x) => x is! num || !x.isFinite || x < 0))) {
+            throw const FormatException();
+          }
+        }
+      }
+    }
+    return data;
+  }
+
   /// Keşdən dərhal yüklə, köhnədirsə arxada yenilə.
   Future<void> load({bool force = false}) async {
     if (_data.isEmpty) {
       final s = (await SharedPreferences.getInstance()).getString(_key);
       if (s != null) {
         try {
-          _data = jsonDecode(s) as Map<String, dynamic>;
+          _data = _validated(s);
           notifyListeners();
         } catch (_) {}
       }
@@ -103,14 +130,14 @@ class MarketIntel extends ChangeNotifier {
           .timeout(const Duration(seconds: 15));
       if (r.statusCode == 200) {
         final body = utf8.decode(r.bodyBytes);
-        _data = jsonDecode(body) as Map<String, dynamic>;
+        _data = _validated(body);
         _fetched = DateTime.now();
         error = null;
         await (await SharedPreferences.getInstance()).setString(_key, body);
       } else if (r.statusCode == 404) {
         error = 'Bot hələ məlumat dərc etməyib';
       } else {
-        error = 'market.json: ${r.statusCode}';
+        error = 'Server xətası (${r.statusCode})';
       }
     } catch (e) {
       error = 'Bazar məlumatı yüklənmədi';

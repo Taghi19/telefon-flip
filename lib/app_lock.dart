@@ -61,6 +61,21 @@ class LockGate extends StatefulWidget {
 class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   bool? _locked; // null = hələ yoxlanmayıb
   bool _authing = false;
+  final Set<ModalRoute<dynamic>> _guardedRoutes = {};
+  final _backGuard = _LockPopEntry();
+
+  void _guardRoutes() {
+    if (!mounted) return;
+    void visit(Element element) {
+      final route = element is StatefulElement ? ModalRoute.of(element) : null;
+      if (route != null && _guardedRoutes.add(route)) {
+        route.registerPopEntry(_backGuard);
+      }
+      element.visitChildren(visit);
+    }
+    (context as Element).visitChildren(visit);
+    _backGuard.canPopNotifier.value = _locked == false;
+  }
   DateTime? _pausedAt;
   String _method = 'Face ID';
 
@@ -74,6 +89,9 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final route in _guardedRoutes) {
+      route.unregisterPopEntry(_backGuard);
+    }
     super.dispose();
   }
 
@@ -103,6 +121,9 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     }
   }
 
+  @override
+  Future<bool> didPopRoute() async => _locked != false;
+
   Future<void> _unlock() async {
     if (_authing) return;
     setState(() => _authing = true);
@@ -117,8 +138,13 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final locked = _locked;
-    return Stack(children: [
-      widget.child,
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _guardRoutes());
+    return Stack(fit: StackFit.expand, children: [
+      ExcludeSemantics(
+        excluding: locked != false,
+        child: ExcludeFocus(excluding: locked != false, child: widget.child),
+      ),
       if (locked != false)
         Positioned.fill(
           child: Listener(
@@ -153,4 +179,13 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
         ),
     ]);
   }
+}
+
+class _LockPopEntry implements PopEntry<Object?> {
+  @override
+  final ValueNotifier<bool> canPopNotifier = ValueNotifier(false);
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {}
+  @override
+  void onPopInvoked(bool didPop) {}
 }

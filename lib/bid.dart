@@ -246,7 +246,13 @@ class BidSettings {
       };
 
   static BidSettings fromJson(Map<String, dynamic> j) {
-    double d(String k, double def) => (j[k] as num?)?.toDouble() ?? def;
+    double d(String k, double def) {
+      final value = j[k] is num ? (j[k] as num).toDouble() : null;
+      if (value == null || !value.isFinite || value < 0 ||
+          (k == 'usdAzn' && value <= 0) ||
+          (k.endsWith('Pct') && value > 100)) return def;
+      return value;
+    }
     return BidSettings(
       profitPct: d('profitPct', 30),
       usdAzn: d('usdAzn', 1.70),
@@ -419,13 +425,21 @@ class BidStore {
           prices[k] = MarketPrice.fromJson(v as Map<String, dynamic>);
         });
       }
+    } catch (_) {}
+    try {
       final st = p.getString('bid_settings_v1');
       if (st != null) settings = BidSettings.fromJson(jsonDecode(st) as Map<String, dynamic>);
+    } catch (_) {}
+    try {
       lastRefresh = DateTime.tryParse(p.getString('bid_last') ?? '');
+    } catch (_) {}
+    try {
       final c = p.getString('bid_custom_v1');
       if (c != null) {
         custom.addAll((jsonDecode(c) as List).map((e) => CatalogItem.fromJson(e as Map<String, dynamic>)));
       }
+    } catch (_) {}
+    try {
       final t = p.getString('bid_track_v1');
       if (t != null) {
         (jsonDecode(t) as Map<String, dynamic>).forEach((k, v) {
@@ -434,6 +448,8 @@ class BidStore {
           _soldDays[k] = ((m['d'] as List?) ?? const []).map((e) => (e as num).toDouble()).toList();
         });
       }
+    } catch (_) {}
+    try {
       final h = p.getString('bid_hist_v1');
       if (h != null) {
         (jsonDecode(h) as Map<String, dynamic>).forEach((k, v) {

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'recent.dart';
 
 class SavedItem {
   SavedItem({required this.listing, required this.savedAt, required this.savedPrice, this.note = ''});
@@ -52,10 +53,19 @@ class Favorites extends ChangeNotifier {
     if (s != null) {
       try {
         final list = jsonDecode(s) as List;
-        _items
-          ..clear()
-          ..addAll(list.map((e) => SavedItem.fromJson(e as Map<String, dynamic>)));
-      } catch (_) {}
+        var failed = false;
+        for (final row in list) {
+          try {
+            final saved = SavedItem.fromJson(row as Map<String, dynamic>);
+            if (!isSaved(saved.listing)) _items.add(saved);
+          } catch (_) {
+            failed = true;
+          }
+        }
+        if (failed) await p.setString('${_key}_recovery', s);
+      } catch (_) {
+        await p.setString('${_key}_recovery', s);
+      }
     }
     notifyListeners();
   }
@@ -82,6 +92,7 @@ class Favorites extends ChangeNotifier {
   }
 
   Future<void> insertAt(int index, SavedItem item) async {
+    if (isSaved(item.listing)) return;
     _items.insert(index.clamp(0, _items.length), item);
     notifyListeners();
     await _persist();
@@ -97,11 +108,17 @@ class Favorites extends ChangeNotifier {
 
   /// Axtarışda eyni elan yenidən gələndə qiyməti yenilə.
   Future<void> refreshFrom(List<Listing> fresh) async {
+    phoneCompare.refreshFrom(fresh);
     var changed = false;
     for (var i = 0; i < _items.length; i++) {
       final old = _items[i];
       for (final f in fresh) {
-        if (f.uid == old.listing.uid && f.price != old.listing.price) {
+        if (f.uid == old.listing.uid) {
+          f.description ??= old.listing.description;
+          if (f.photos.isEmpty) f.photos = List.of(old.listing.photos);
+          f.sim ??= old.listing.sim;
+          f.median ??= old.listing.median;
+          f.modelKey ??= old.listing.modelKey;
           _items[i] = SavedItem(listing: f, savedAt: old.savedAt, savedPrice: old.savedPrice, note: old.note);
           changed = true;
         }

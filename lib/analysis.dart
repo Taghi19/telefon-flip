@@ -77,7 +77,7 @@ class ParsedModel {
 final _modelRe = RegExp(
     r'i\s?phone\s*(\d{2}|air)\s*(pro\s*max|pro|plus|mini|max|air|e)?',
     caseSensitive: false);
-final _storageRe = RegExp(r'(\d{2,4})\s*(gb|tb)', caseSensitive: false);
+final _storageRe = RegExp(r'(\d{1,4})\s*(gb|tb)', caseSensitive: false);
 
 ParsedModel? parseModel(String title) {
   final t = title.replaceAll(',', ' ');
@@ -133,7 +133,7 @@ final List<(String, RegExp)> _hard = [
 
 final List<(String, RegExp)> _soft = [
   ('Kredit qeyd olunub', RegExp(r'kret|kredit')),
-  ('Pil 80%-dən aşağı', RegExp(r'\b(6\d|7\d) ?(%|pil)|pil ?(6\d|7\d)\b|%(6\d|7\d)')),
+  ('Pil 80%-dən aşağı', RegExp(r'\b(?:pil|batareya|battery)(?:\s+(?:sağlamlığı|health|faizi))?\s*[:=-]?\s*%?\s*[0-7]?\d\b|\b[0-7]?\d\s*%?\s*pil\b')),
   ('Cızıq var', RegExp(r'(cızıq|ciziq|cizig|cızığ|czg)\w* var')),
   ('Barter istəyir', RegExp(r'barter var|yaln[ıi]z barter')),
   ('eSIM qeyd olunub', RegExp(r'e ?sim')),
@@ -166,8 +166,13 @@ bool looksGood(Listing l) => _good.hasMatch((l.description ?? '').toLowerCase())
 
 double _median(List<int> xs) {
   final s = [...xs]..sort();
-  return s.isEmpty ? 0 : s[s.length ~/ 2].toDouble();
+  return s.isEmpty ? 0 : (s[(s.length - 1) ~/ 2] + s[s.length ~/ 2]) / 2;
 }
+
+bool _phoneAccessory(String title) => RegExp(
+  r'\b(?:qab[ıi]?|case|çexol|cexol|korpus|adapter|kabel|qoruyucu|ekran[ıi]?|displey|ehtiyat hissələri)\s*$',
+  caseSensitive: false,
+).hasMatch(title.trim());
 
 /// Bütün elanlara model açarı və orta qiymət yazır.
 /// Median yalnız şəxsi satıcıların elanlarından, kifayət qədər məlumat
@@ -177,7 +182,7 @@ void assignMedians(List<Listing> all) {
   for (final l in all) {
     final pm = parseModel(l.title);
     l.modelKey = pm?.key;
-    if (pm == null || l.isShop || l.price < 150) continue;
+    if (pm == null || _phoneAccessory(l.title) || l.isShop || l.price < 150) continue;
     byKey.putIfAbsent(pm.key, () => []).add(l.price);
   }
   for (final l in all) {
@@ -187,8 +192,7 @@ void assignMedians(List<Listing> all) {
     final seed = seedMedians[k];
     if (prices.length >= 6) {
       final m = _median(prices);
-      // Real median çox fərqlidirsə (fırıldaq elanları), seed ilə ortala.
-      l.median = seed == null ? m : (m * 0.6 + seed * 0.4);
+      l.median = m;
     } else {
       l.median = seed?.toDouble();
     }
@@ -197,13 +201,13 @@ void assignMedians(List<Listing> all) {
 
 bool matchesFilters(Listing l, SearchFilters f) {
   final pm = parseModel(l.title);
-  if (pm == null) return false;
+  if (pm == null || _phoneAccessory(l.title)) return false;
   if (f.onlyPrivate && l.isShop) return false;
   if (f.minPrice != null && l.price < f.minPrice!) return false;
   if (f.maxPrice != null && l.price > f.maxPrice!) return false;
   if (l.price < 150) return false;
   final genOk = pm.generation == 'Air'
-      ? f.variants.contains('Air')
+      ? f.generations.contains('17') && f.variants.contains('Air')
       : f.generations.contains(pm.generation) && f.variants.contains(pm.variant);
   if (!genOk) return false;
   if (f.storages.isNotEmpty && !f.storages.contains(pm.storage)) return false;
@@ -214,12 +218,12 @@ bool matchesFilters(Listing l, SearchFilters f) {
     }
   }
   if (f.maxAgeHours > 0 && l.updatedAt != null) {
-    if (DateTime.now().difference(l.updatedAt!).inHours > f.maxAgeHours) {
+    if (DateTime.now().difference(l.updatedAt!) > Duration(hours: f.maxAgeHours)) {
       return false;
     }
   }
   final d = l.discount;
-  if (f.minDiscount > 0 && (d == null || d * 100 < f.minDiscount)) return false;
+  if (f.minDiscount > 0 && (d == null || d * 100 + 1e-9 < f.minDiscount)) return false;
   return true;
 }
 
@@ -234,7 +238,8 @@ void scamCheck(Listing l) {
   final tplHits = tpl.where(t.contains).length;
   String? flag;
   if (d >= .5) {
-    flag = 'Fırıldaq ehtimalı: bazardan ${(d * 100).round()}% ucuz';
+    final pct = d >= .995 && d < 1 ? '99%-dən çox' : '${(d * 100).round()}%';
+    flag = 'Fırıldaq ehtimalı: bazardan $pct ucuz';
   } else if (d >= .35 && (wa || tplHits >= 3)) {
     flag = 'Fırıldaq ehtimalı: çox ucuz + ${wa ? 'yalnız WhatsApp' : 'şablon mətn'}';
   }

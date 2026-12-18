@@ -28,7 +28,7 @@ void computeMedians(List<CarListing> all) {
   for (final l in all) {
     final peers = byName[l.nameKey]!
         .where((o) => o.id != l.id && !o.toOrder)
-        .where((o) => l.year == null || o.year == null || (o.year! - l.year!).abs() <= 1)
+        .where((o) => l.year != null && o.year != null && (o.year! - l.year!).abs() <= 1)
         .toList();
     if (peers.length < 3) {
       l.median = null;
@@ -89,7 +89,7 @@ void analyzeCar(CarListing l) {
 
   final cond = (l.condition ?? '').toLowerCase();
   if (cond.contains('vuruğu var') || cond.contains('vurulub')) red.add('turbo.az: vuruğu var');
-  if (cond.contains('rənglənib') && !cond.contains('rənglənməyib')) warn.add('turbo.az: rənglənib');
+  if (cond.contains('rənglənib')) warn.add('turbo.az: rənglənib');
   if (cond.contains('ehtiyat')) red.add('turbo.az: ehtiyat hissə üçün');
 
   final market = (l.market ?? '').toLowerCase();
@@ -99,19 +99,14 @@ void analyzeCar(CarListing l) {
     warn.add('Koreya bazarı — VIN tarixçəsini yoxla');
   }
 
-  final text = '${l.title} ${l.description ?? ''}'.toLowerCase();
+  final text = '${l.title} ${l.description ?? ''}'.toLowerCase()
+      .replaceAll(RegExp(r'(qəzalı|qezali|kreditdə|kreditde|vurulub|rənglənib|sənədsiz|su basıb)\s+(deyil|deyiləm|deil|yoxdur)'), ' ');
   _redWords.forEach((k, v) {
     if (text.contains(k)) red.add(v);
   });
   _warnWords.forEach((k, v) {
     if (text.contains(k)) warn.add(v);
   });
-  // "vuruğu yoxdur", "rənglənməyib" kimi inkarlar yanlış həyəcan verməsin
-  if (text.contains('vuruğu yoxdur')) red.remove('Təsvirdə "vuruğu var"');
-  if (text.contains('rəng dəyən detalı yoxdur') || text.contains('rənglənməyib')) {
-    warn.remove('Rənglənmiş detal var');
-  }
-
   if (l.labels.contains('Kredit')) warn.add('Kreditlə satılır (salon/bank şərtləri)');
   if (l.toOrder) warn.add('Sifarişlə — maşın hələ Azərbaycanda deyil');
   if (l.mileageKm != null && l.year != null) {
@@ -120,7 +115,10 @@ void analyzeCar(CarListing l) {
     if (age >= 5 && perYear < 5000) warn.add('Yürüş ilinə görə çox azdır (${perYear.round()} km/il) — bükülmüş ola bilər');
   }
   final d = l.discount;
-  if (d != null && d > 0.35) warn.add('Bazardan ${(d * 100).round()}% ucuz — çox ucuzdur, səbəbini soruş');
+  if (d != null && d > 0.35) {
+    final pct = d >= .995 && d < 1 ? '99%-dən çox' : '${(d * 100).round()}%';
+    warn.add('Bazardan $pct ucuz — çox ucuzdur, səbəbini soruş');
+  }
 
   l.redFlags = red.toList();
   l.warnings = warn.toList();
@@ -144,11 +142,25 @@ class CarPriceHistory {
     final s = (await SharedPreferences.getInstance()).getString(_key);
     if (s == null) return;
     try {
-      _data = (jsonDecode(s) as Map).map((k, v) => MapEntry(
-            '$k',
-            [for (final e in v as List) [(e as List)[0] as int, e[1] as int]],
-          ));
-    } catch (_) {}
+      final decoded = jsonDecode(s) as Map;
+      for (final entry in decoded.entries) {
+        final rows = <List<int>>[];
+        if (entry.value is List) {
+          for (final row in entry.value as List) {
+            if (row is List && row.length >= 2 &&
+                row[0] is int && row[1] is int && row[1] > 0 &&
+                row[0] <= _day(DateTime.now())) {
+              rows.add([row[0] as int, row[1] as int]);
+            }
+          }
+        }
+        rows.sort((a, b) => a[0].compareTo(b[0]));
+        _data['${entry.key}'] = rows;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (!prefs.containsKey('${_key}_recovery')) {
+        await prefs.setString('${_key}_recovery', s);
+      }    } catch (_) {}
   }
 
   static int _day(DateTime t) => t.millisecondsSinceEpoch ~/ 86400000;
@@ -163,7 +175,8 @@ class CarPriceHistory {
     final h = _data.putIfAbsent(l.id, () => []);
     if (h.isEmpty || h.last[1] != l.price) h.add([today, l.price]);
     final maxPrev = h.take(h.length - 1).fold<int>(0, (m, e) => e[1] > m ? e[1] : m);
-    l.previousPrice = maxPrev > l.price ? maxPrev : null;
+    l.previousPrice = h.length > 1 ? h[h.length - 2][1] : null;
+    l.peakPrice = maxPrev > l.price ? maxPrev : l.price;
     l.firstSeen = DateTime.fromMillisecondsSinceEpoch(h.first[0] * 86400000);
   }
 
@@ -219,8 +232,8 @@ Future<CarSearchResult> searchCars(CarFilters f, {void Function(String)? onProgr
     if (f.minDiscount > 0) {
       final d = l.discount;
       // Ortası bilinməyənlər yalnız qiyməti enibsə göstərilir
-      if (d == null) return l.priceDrop != null;
-      if (d * 100 < f.minDiscount) return false;
+      if (d == null) return false;
+      if (d * 100 + 1e-9 < f.minDiscount) return false;
     }
     return true;
   }).toList();

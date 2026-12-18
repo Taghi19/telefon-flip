@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import '../storage_recovery.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -169,7 +170,7 @@ class HomeListing {
 
   String get url => '$_base$path';
 
-  bool get hasCoords => lat != null && lng != null;
+  bool get hasCoords => lat != null && lng != null && lat!.abs() <= 90 && lng!.abs() <= 180;
 
   /// Google Maps linki: koordinat varsa dəqiq nöqtə, yoxsa ünvanla axtarış.
   String get mapsUrl {
@@ -192,7 +193,7 @@ class HomeListing {
   String get subtitle => [location, if (city.isNotEmpty && city != 'Bakı') city].where((e) => e.isNotEmpty).join(', ');
 
   /// 1 m² qiyməti (yalnız satışda mənalıdır)
-  int? get perM2 => (deal == Deal.sale && area != null && area! > 0 && areaUnits.contains('m'))
+  int? get perM2 => (deal == Deal.sale && area != null && area! > 0 && const {'m²', 'm2', 'm^2'}.contains(areaUnits.trim().toLowerCase()))
       ? (price / area!).round()
       : null;
 
@@ -529,8 +530,12 @@ class HomeStore extends ChangeNotifier {
     try {
       final f = p.getString(_favKey);
       if (f != null) {
-        for (final e in jsonDecode(f) as List) {
-          final m = e as Map<String, dynamic>;
+        for (final e in await readStoredList(p, _favKey, (m) {
+            HomeListing.fromJson(m['l'] as Map<String, dynamic>);
+            if (m['p'] != null && m['p'] is! num) throw const FormatException();
+            return m;
+          })) {
+          final m = e;
           final l = HomeListing.fromJson(m['l'] as Map<String, dynamic>);
           _fav.add(l);
           _savedPrice[l.id] = (m['p'] as num?)?.toInt() ?? l.price;
@@ -538,7 +543,7 @@ class HomeStore extends ChangeNotifier {
       }
       final r = p.getString(_recentKey);
       if (r != null) {
-        _recent.addAll((jsonDecode(r) as List).map((e) => HomeListing.fromJson(e as Map<String, dynamic>)));
+        _recent.addAll(await readStoredList(p, _recentKey, HomeListing.fromJson));
       }
     } catch (_) {}
     notifyListeners();

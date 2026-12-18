@@ -563,7 +563,7 @@ class DiscountBadge extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: big ? AppSpace.control : AppSpace.compact, vertical: AppSpace.xs),
       decoration: BoxDecoration(color: fade(c, .14), borderRadius: BorderRadius.circular(AppRadius.xs)),
       child: Text(
-        '${good ? '−' : '+'}${(discount.abs() * 100).round()}%',
+        discount >= .995 && discount < 1 ? '>99%' : '${good ? '−' : '+'}${(discount.abs() * 100).round()}%',
         style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: big ? 15 : 12, fontFeatures: AppText.tab),
       ),
     );
@@ -740,10 +740,12 @@ class ErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Glass(
         borderColor: fade(context.palette.orange, .4),
-        child: Row(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
           Icon(Icons.error_outline_rounded, color: context.palette.orange, size: AppSize.icon),
           const SizedBox(width: AppSpace.md),
           Expanded(child: Text(message, style: context.type.callout)),
+          ]),
           if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Yenidən')),
         ]),
       );

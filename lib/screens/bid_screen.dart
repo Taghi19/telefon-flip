@@ -235,6 +235,18 @@ class _BidScreenState extends State<BidScreen> {
                 icon: Icons.check_rounded,
                 height: AppSize.action,
                 onTap: () {
+                  final values = ctls.map((c) => double.tryParse(c.text.replaceAll(',', '.'))).toList();
+                  for (var i = 0; i < values.length; i++) {
+                    final value = values[i];
+                    if (value == null || !value.isFinite || value < 0 ||
+                        (i == 1 && value <= 0) ||
+                        (fields[i].$2 == '%' && value > 100)) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Düzgün müsbət məbləğ və 0–100 arası faiz yaz.')),
+                      );
+                      return;
+                    }
+                  }
                   for (var i = 0; i < fields.length; i++) {
                     final v = double.tryParse(ctls[i].text.replaceAll(',', '.'));
                     if (v != null) fields[i].$4(v);
@@ -332,7 +344,7 @@ class _BidScreenState extends State<BidScreen> {
   /// "Aldım": faktiki qazanılan bid → limitə yaz → jurnala keç
   Future<void> _bought(CatalogItem it, BidResult max) async {
     final s = store.settings;
-    final c = TextEditingController(text: max.maxBid.round().toString());
+    final c = TextEditingController(text: ((max.maxBid * 100).floor() / 100).toStringAsFixed(2));
     final bid = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -357,9 +369,16 @@ class _BidScreenState extends State<BidScreen> {
         ],
       ),
     );
-    if (bid == null || bid <= 0 || !mounted) return;
+    if (bid == null || !bid.isFinite || bid <= 0 || !mounted) return;
     final value = bid * (1 + s.salesTaxPct / 100) + s.usShip + max.cargo;
     final cu = customsFor(valueUsd: value, laptop: it.isLaptop, s: s);
+    final saved = await openDealSheet(
+      context,
+      name: it.name.replaceAll(' ★', ''),
+      buyUsd: bid,
+      costsAzn: (max.cargo + s.usShip + cu.duty) * s.usdAzn + cu.feeAzn + max.fixedAzn + bid * s.salesTaxPct / 100 * s.usdAzn,
+    );
+    if (!saved) return;
     s.addUsed(value);
     await store.saveSettings();
     if (!mounted) return;
@@ -367,12 +386,6 @@ class _BidScreenState extends State<BidScreen> {
     _snack(cu.duty > 0
         ? 'Gömrük ≈ \$${cu.duty.round()} + ${cu.feeAzn.round()} ₼. Limitdən qalıb: \$${s.freeLeftUsd.round()}'
         : 'Limitə sığdı. Bu ay qalıb: \$${s.freeLeftUsd.round()}');
-    await openDealSheet(
-      context,
-      name: it.name.replaceAll(' ★', ''),
-      buyUsd: bid,
-      costsAzn: (max.cargo + s.usShip + cu.duty) * s.usdAzn + cu.feeAzn + max.fixedAzn + bid * s.salesTaxPct / 100 * s.usdAzn,
-    );
   }
 
   static String _fmt(double v) => v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2);
@@ -388,6 +401,7 @@ class _BidScreenState extends State<BidScreen> {
       body: _loading
           ? const SafeArea(child: Padding(padding: EdgeInsets.all(AppSpace.lg), child: LoadingRows()))
           : GestureDetector(
+              excludeFromSemantics: true,
               onTap: () => FocusScope.of(context).unfocus(),
               child: ListView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -497,9 +511,9 @@ class _BidScreenState extends State<BidScreen> {
             final speed = store.sellSpeed(it);
             final hist = store.history[it.id] ?? const [];
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              KeyValueRow('Maksimum təklif', '\$${r.maxBid.round()}', bold: true, color: context.palette.green),
+              KeyValueRow('Maksimum təklif', '\$${r.maxBid.floor()}', bold: true, color: context.palette.green),
               const Divider(),
-              KeyValueRow('Tez satış üçün', '\$${fast.maxBid.round()}'),
+              KeyValueRow('Tez satış üçün', '\$${fast.maxBid.floor()}'),
               const SizedBox(height: AppSpace.md),
               // Vəziyyət
               Wrap(spacing: AppSpace.compact, runSpacing: AppSpace.compact, children: [
@@ -592,7 +606,7 @@ class _BidScreenState extends State<BidScreen> {
           child: Row(children: [
             Expanded(child: Text(it.name, style: const TextStyle(fontWeight: FontWeight.w600))),
             if (mp != null) Text('${mp.median.round()} ₼  ', style: TextStyle(color: context.palette.muted, fontSize: AppFont.footnote)),
-            Text(r == null ? '—' : '\$${r.maxBid.round()}',
+            Text(r == null ? '—' : '\$${r.maxBid.floor()}',
                 style: TextStyle(fontWeight: FontWeight.w900, fontSize: AppFont.headline, color: context.palette.green)),
           ]),
         ),
@@ -638,7 +652,7 @@ class _BidScreenState extends State<BidScreen> {
           Switch(value: _manualLaptop, onChanged: (v) => setState(() => _manualLaptop = v)),
         ]),
         if (r != null)
-          KeyValueRow('Maksimum təklif', '\$${r.maxBid.round()}', bold: true, color: context.palette.green),
+          KeyValueRow('Maksimum təklif', '\$${r.maxBid.floor()}', bold: true, color: context.palette.green),
         if (r != null && r.overLimit)
           Text('gömrük \$${r.duty.round()} (${r.dutyPct.toStringAsFixed(0)}%) + ${r.feeAzn.round()} ₼ yığım',
               style: TextStyle(color: context.palette.orange, fontSize: AppFont.caption)),

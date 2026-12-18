@@ -137,7 +137,10 @@ class FilterSwitchRow extends StatelessWidget {
               if (sub != null) Text(sub!, style: context.type.caption),
             ]),
           ),
-          Switch.adaptive(value: value, activeTrackColor: context.palette.green, onChanged: enabled ? onChanged : null),
+          Semantics(
+            label: label,
+            child: Switch.adaptive(value: value, activeTrackColor: context.palette.green, onChanged: enabled ? onChanged : null),
+          ),
         ]),
       );
 }
@@ -191,13 +194,13 @@ Future<T?> showChoiceSheet<T>(
             child: Column(children: [
               for (var i = 0; i < options.length; i++) ...[
                 if (i > 0) const Divider(indent: AppSpace.lg),
-                ListTile(
+                Material(type: MaterialType.transparency, child: ListTile(
                   title: Text(options[i].$2, style: context.type.callout),
                   trailing: options[i].$1 == selected
                       ? Icon(Icons.check_rounded, color: context.palette.green, size: AppSize.icon)
                       : null,
                   onTap: () => Navigator.pop(ctx, options[i].$1),
-                ),
+                )),
               ],
             ]),
           ),

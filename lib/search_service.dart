@@ -33,15 +33,16 @@ class SearchService {
         onlyPrivate: false,
         pages: pages,
         notOlderThan: since,
-      ).catchError((Object e) {
-        errors.add('tap.az: $e');
+        onPartial: (m) => errors.add('tap.az: $m'),
+      ).catchError((Object _) {
+        errors.add('tap.az: Elanları yükləmək mümkün olmadı');
         return <Listing>[];
       }));
     }
     if (f.sources.contains(Source.lalafo)) {
-      futures.add(Lalafo.search(pages: pages, notOlderThan: since)
-          .catchError((Object e) {
-        errors.add('lalafo: $e');
+      futures.add(Lalafo.search(pages: pages, notOlderThan: since, onPartial: (m) => errors.add('lalafo: $m'))
+          .catchError((Object _) {
+        errors.add('lalafo: Elanları yükləmək mümkün olmadı');
         return <Listing>[];
       }));
     }
