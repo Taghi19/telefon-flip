@@ -80,7 +80,10 @@ final _modelRe = RegExp(
 final _storageRe = RegExp(r'(\d{1,4})\s*(gb|tb)', caseSensitive: false);
 
 ParsedModel? parseModel(String title) {
-  final t = title.replaceAll(',', ' ');
+  final t = title.replaceAll(',', ' ')
+      .replaceAll(RegExp(r'pro[\s–—-]*max', caseSensitive: false), 'Pro Max')
+      .replaceAll(RegExp(r'гб', caseSensitive: false), 'GB')
+      .replaceAll(RegExp(r'тб', caseSensitive: false), 'TB');
   final m = _modelRe.firstMatch(t);
   if (m == null) return null;
   var gen = m.group(1)!;
@@ -101,7 +104,9 @@ ParsedModel? parseModel(String title) {
     if (variant == 'Air') gen = 'Air';
   }
   final s = _storageRe.firstMatch(t);
-  final storage = s == null ? '' : '${s.group(1)}${s.group(2)!.toUpperCase()}';
+  var storage = s == null ? '' : '${s.group(1)}${s.group(2)!.toUpperCase()}';
+  if (storage == '1024GB') storage = '1TB';
+  if (storage == '2048GB') storage = '2TB';
   return ParsedModel(gen, variant, storage);
 }
 
@@ -112,7 +117,13 @@ final _clean = RegExp(
   r'(dəyişəni|deyiseni|dəyişən|deyisen|deyişən|dəyisəni|deyseni)\s*(yox|yoxdu|yoxdur)'
   r'|kredit (deyil|deil|yoxdu|yoxdur)'
   r'|heç nə dəyişməyib|hec ne deyismeyib|dəyişməyib|deyismeyib|deyişmeyib'
-  r'|təmirdə olmayıb|temirde olmayib|ustada olmayıb|ustada olmayib',
+  r'|təmirdə olmayıb|temirde olmayib|ustada olmayıb|ustada olmayib'
+  r'|dəyişilməyib|deyisilmeyib'
+  r'|(?:sınıq|siniq|qırıq|qiriq)\s+(?:deyil|deil)'
+  r'|(?:çat|cat|xətt|xett|ləkə|leke)(?:lər|ler)?\s+(?:yoxdur|yoxdu|yox)'
+  r'|icloud(?:-dan|dan)\s+(?:çıxılıb|cixilib)'
+  r'|icloud\s+(?:problemi\s+)?(?:yoxdur|yoxdu|yox)'
+  r'|face\s*id\s+yoxlanılıb\s+işləyir',
   caseSensitive: false,
 );
 
@@ -125,6 +136,9 @@ final List<(String, RegExp)> _hard = [
   ('Ekranda xətt/ləkə', RegExp(r'xət|xet|ləkə|leke|böyümür|boyumur')),
   ('iCloud / kilid', RegExp(r'icloud|kilidli|bilinmeyen|unknown part|naməlum')),
   ('Replika', RegExp(r'kopya|replika|dublikat|dubai|dubay')),
+  ('Su zədəsi', RegExp(r'suya\s+düşüb|suya\s+dusub|su\s+basıb|su\s+basib')),
+  ('Funksiya işləmir', RegExp(r'не\s+работает\s+(?:face\s*id|экран|камера)|(?:face\s*id|экран|камера)\s+не\s+работает')),
+  ('Sınıq / çat', RegExp(r'разбит\w*\s+экран|экран\s+разбит')),
   ('Bəyansız / qeydiyyatsız', RegExp(r'bəyan(sız| olunmay| yox| edilməy)|beyan(siz| olunmay| yox| edilmey)|qeydiyyatsız|qeydiyyatsiz|qeydiyyat(ı)? yox|reqstrasiya yox|registrasiya yox|rüsum(u)? ödənməy|rusumu? odenmey')),
   ('Şəbəkə bloklu / kredit', RegExp(r'set(i|ı)? ba(g|ğ)lan|şəbəkə(si)? (yox|bağlı)|s[iı]m ?(lock|blok)|s[iı]m-?kart(a)? (bloklan|bağlı|bagli)|n[öo]mr[əe](si|s[iı]n)? (getmir|götürmür|goturmur)|deaktiv|kredit(dən|den|dedir|dədir|di|dı)|xa?r[iı]?c(də|de) (işlə|isle)|xarice ged')),
   ('ABŞ operator kilidi', RegExp(r'll/a|amerika (modeli|cihaz)|amerka|e ?sim(ler|lər)? ba(g|ğ)lan|t-?mobile|verizon|at&t')),
@@ -133,7 +147,7 @@ final List<(String, RegExp)> _hard = [
 
 final List<(String, RegExp)> _soft = [
   ('Kredit qeyd olunub', RegExp(r'kret|kredit')),
-  ('Pil 80%-dən aşağı', RegExp(r'\b(?:pil|batareya|battery)(?:\s+(?:sağlamlığı|health|faizi))?\s*[:=-]?\s*%?\s*[0-7]?\d\b|\b[0-7]?\d\s*%?\s*pil\b')),
+  ('Pil 80%-dən aşağı', RegExp(r'\b(?:pil|batareya|battery)(?:\s+(?:sağlamlığı|health|faizi))?\s*[:=-]?\s*%?\s*[0-7]?\d\b(?!\s*(?:ay|il|gün|gun))|\b[0-7]?\d\s*%?\s*pil\b')),
   ('Cızıq var', RegExp(r'(cızıq|ciziq|cizig|cızığ|czg)\w* var')),
   ('Barter istəyir', RegExp(r'barter var|yaln[ıi]z barter')),
   ('eSIM qeyd olunub', RegExp(r'e ?sim')),
@@ -148,6 +162,7 @@ void analyzeText(Listing l) {
     for (final (name, re) in _hard)
       if (re.hasMatch(low)) name,
   ];
+  l.redFlags = l.redFlags.toSet().toList();
   final sim = (l.sim ?? '').toLowerCase();
   final isAir = l.modelKey?.contains('Air') ?? false;
   if (sim.startsWith('dual esim') && !isAir) {
@@ -162,15 +177,16 @@ void analyzeText(Listing l) {
   }
 }
 
-bool looksGood(Listing l) => _good.hasMatch((l.description ?? '').toLowerCase());
+bool looksGood(Listing l) => _good.hasMatch((l.description ?? '').toLowerCase()
+    .replaceAll(RegExp(r'zavod\s+(?:deyil|deil)'), ' '));
 
 double _median(List<int> xs) {
   final s = [...xs]..sort();
   return s.isEmpty ? 0 : (s[(s.length - 1) ~/ 2] + s[s.length ~/ 2]) / 2;
 }
 
-bool _phoneAccessory(String title) => RegExp(
-  r'\b(?:qab[ıi]?|case|çexol|cexol|korpus|adapter|kabel|qoruyucu|ekran[ıi]?|displey|ehtiyat hissələri)\s*$',
+bool isPhoneAccessory(String title) => RegExp(
+  r'(?:^|\s)(?:qab[ıi]?|case|çexol|cexol|чехол|kabro|korpus|adapter|kabel|qoruyucu|ekran[ıi]?|displey|ehtiyat hissələri)(?:\s+sat[ıi]l[ıi]r)?\s*$',
   caseSensitive: false,
 ).hasMatch(title.trim());
 
@@ -182,7 +198,7 @@ void assignMedians(List<Listing> all) {
   for (final l in all) {
     final pm = parseModel(l.title);
     l.modelKey = pm?.key;
-    if (pm == null || _phoneAccessory(l.title) || l.isShop || l.price < 150) continue;
+    if (pm == null || isPhoneAccessory(l.title) || l.isShop || l.price < 150) continue;
     byKey.putIfAbsent(pm.key, () => []).add(l.price);
   }
   for (final l in all) {
@@ -201,7 +217,7 @@ void assignMedians(List<Listing> all) {
 
 bool matchesFilters(Listing l, SearchFilters f) {
   final pm = parseModel(l.title);
-  if (pm == null || _phoneAccessory(l.title)) return false;
+  if (pm == null || isPhoneAccessory(l.title)) return false;
   if (f.onlyPrivate && l.isShop) return false;
   if (f.minPrice != null && l.price < f.minPrice!) return false;
   if (f.maxPrice != null && l.price > f.maxPrice!) return false;

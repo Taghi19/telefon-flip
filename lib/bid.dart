@@ -8,7 +8,7 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'analysis.dart' show parseModel;
+import 'analysis.dart' show parseModel, isPhoneAccessory;
 import 'models.dart';
 import 'sources.dart' show TapAz, Lalafo;
 
@@ -525,7 +525,11 @@ class BidStore {
         }));
   }
 
-  bool get isStale => lastRefresh == null || DateTime.now().difference(lastRefresh!) > const Duration(hours: 12);
+  bool get isStale => lastRefresh == null || lastRefresh!.isAfter(DateTime.now()) ||
+      DateTime.now().difference(lastRefresh!) > const Duration(hours: 12);
+
+  final Map<String, int> _requestVersions = {};
+  int _nextVersion = 0;
 
   Future<void> saveSettings() async {
     final p = await SharedPreferences.getInstance();
@@ -535,11 +539,15 @@ class BidStore {
   Future<void> _savePrices() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('bid_prices_v1', jsonEncode(prices.map((k, v) => MapEntry(k, v.toJson()))));
-    await p.setString('bid_last', (lastRefresh ?? DateTime.now()).toIso8601String());
+    if (lastRefresh != null) {
+      await p.setString('bid_last', lastRefresh!.toIso8601String());
+    }
   }
 
   /// Bütün kataloqu tap.az-dan yenilə (paralel 4-4). Telefonda ~1-2 dəq.
   Future<int> refreshAll({void Function(int done, int total)? onProgress}) async {
+    final versions = {for (final item in catalog) item.id: ++_nextVersion};
+    _requestVersions.addAll(versions);
     var ok = 0;
     var done = 0;
     final iphones = catalog.where((e) => e.isIphone).toList();
@@ -553,7 +561,7 @@ class BidStore {
       ]);
       for (final it in iphones) {
         final mp = _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
-        if (mp != null) {
+        if (mp != null && _requestVersions[it.id] == versions[it.id]) {
           _record(it, mp);
           ok++;
         }
@@ -567,7 +575,7 @@ class BidStore {
       await Future.wait(batch.map((it) async {
         try {
           final mp = await fetchPrice(it);
-          if (mp != null) {
+          if (mp != null && _requestVersions[it.id] == versions[it.id]) {
             _record(it, mp);
             ok++;
           }
@@ -576,7 +584,7 @@ class BidStore {
         onProgress?.call(done, catalog.length);
       }));
     }
-    lastRefresh = DateTime.now();
+    if (ok > 0) lastRefresh = DateTime.now();
     await _savePrices();
     await _saveTrack();
     return ok;
@@ -584,7 +592,10 @@ class BidStore {
 
   /// Tək model üçün canlı qiymət (2-3 san).
   Future<MarketPrice?> refreshOne(CatalogItem it) async {
+    final version = ++_nextVersion;
+    _requestVersions[it.id] = version;
     final mp = await fetchPrice(it);
+    if (_requestVersions[it.id] != version) return prices[it.id];
     if (mp != null) {
       _record(it, mp);
       await _savePrices();
@@ -695,9 +706,8 @@ bool _iphoneMatch(CatalogItem it, String title) {
 
 MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
   final seen = <String>{};
-  String sig(Listing l) =>
-      '${l.price}|${l.title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '').padRight(24).substring(0, 24)}';
-  rows = rows.where((l) => l.price >= it.minPrice && seen.add(l.uid) && seen.add(sig(l))).toList();
+    rows = rows.where((l) => l.price >= it.minPrice &&
+        (!it.isIphone || !isPhoneAccessory(l.title)) && seen.add(l.uid)).toList();
   // Şəxsi satıcılar əsasdır; azdırsa mağazaları da qat
   var use = rows.where((l) => !l.isShop).toList();
   if (use.length < 4) use = rows;
