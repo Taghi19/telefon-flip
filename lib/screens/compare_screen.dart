@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../avto/car_models.dart';
+import '../avto/car_analysis.dart';
 import '../avto/car_store.dart';
 import '../avto/turbo.dart';
 import '../models.dart';
@@ -193,6 +194,8 @@ class _CarCompareScreenState extends State<CarCompareScreen> {
     for (final l in todo) {
       try {
         await TurboAz.loadDetails(l);
+        analyzeCar(l);
+        await CarStore.instance.refreshFrom([l]);
       } catch (_) {}
       if (mounted) setState(() {});
     }
@@ -238,9 +241,9 @@ class _CarCompareScreenState extends State<CarCompareScreen> {
               CompareRow('Bazar', [for (final l in cars) p(l, 'Hansı bazar üçün yığılıb')]),
               CompareRow('Şəhər', [for (final l in cars) l.city]),
               CompareRow('Satıcı', [for (final l in cars) l.isSalon ? 'salon' : 'şəxsi']),
-              CompareRow('VIN', [for (final l in cars) l.vin == null ? 'yoxdur' : 'var']),
-              CompareRow('Risk', [for (final l in cars) _risk(l.redFlags.length, l.warnings.length)],
-                  values: [for (final l in cars) l.redFlags.length * 10 + l.warnings.length]),
+              CompareRow('VIN', [for (final l in cars) !l.detailsLoaded ? 'Yoxlanılmayıb' : l.vin == null ? 'yoxdur' : 'var']),
+              CompareRow('Risk', [for (final l in cars) !l.detailsLoaded ? 'Yoxlanılmayıb' : _risk(l.redFlags.length, l.warnings.length)],
+                  values: [for (final l in cars) l.detailsLoaded ? l.redFlags.length * 10 + l.warnings.length : null]),
             ],
           );
         },

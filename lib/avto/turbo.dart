@@ -178,6 +178,11 @@ class TurboAz {
   static Future<void> loadDetails(CarListing l) async {
     final body = await _get(l.url);
     final doc = html.parse(body);
+    if (doc.querySelector('.product-properties__i') == null &&
+        doc.querySelector('.product-description__content') == null &&
+        doc.querySelector('.product-price__i') == null) {
+      throw const FormatException('Elanın detalları oxunmadı');
+    }
 
     l.props = {
       for (final p in doc.querySelectorAll('.product-properties__i'))
