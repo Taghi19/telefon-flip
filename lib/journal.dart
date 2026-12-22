@@ -36,7 +36,7 @@ class Deal {
 
   bool get sold => sellAzn != null;
   double get totalCost => buyAzn + costsAzn;
-  double? get profit => sellAzn == null ? null : sellAzn! - totalCost;
+  double? get profit => sellAzn == null ? null : ((sellAzn! - totalCost) * 100).round() / 100;
   int get daysHeld => ((soldAt ?? DateTime.now()).difference(boughtAt).inHours / 24).ceil();
 
   Map<String, dynamic> toJson() => {

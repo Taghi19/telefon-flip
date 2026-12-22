@@ -11,7 +11,8 @@ String _m(double v) => '${v < 0 ? '−' : ''}${_amount(v.abs())} ₼';
 String _amount(double? n) => n == null ? '' : n.toStringAsFixed(2).replaceFirst(RegExp(r'\.00$'), '').replaceAll('.', ',');
 
 /// Alış əlavə et / redaktə et pəncərəsi. Bid ekranından da çağırılır.
-Future<bool> openDealSheet(BuildContext context, {Deal? deal, String? name, double? buyUsd, double? costsAzn}) async {
+Future<bool> openDealSheet(BuildContext context, {Deal? deal, String? name, double? buyUsd, double? costsAzn,
+  double Function(double buyAzn)? calculateCosts, void Function(Deal)? onSaved}) async {
   final usdAzn = BidStore.instance.settings.usdAzn;
   final nameC = TextEditingController(text: deal?.name ?? name ?? '');
   var inUsd = deal == null && buyUsd != null;
@@ -19,6 +20,17 @@ Future<bool> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
   final initialCost = deal?.costsAzn ?? costsAzn;
   final buyC = TextEditingController(text: _amount(initialBuy));
   final costC = TextEditingController(text: _amount(initialCost));
+  var automaticCost = initialCost ?? 0.0;
+  void updateCosts() {
+    if (calculateCosts == null) return;
+    final input = double.tryParse(buyC.text.trim().replaceAll(',', '.'));
+    final current = double.tryParse(costC.text.trim().replaceAll(',', '.'));
+    if (input == null || !input.isFinite || input <= 0 || current == null) return;
+    final next = calculateCosts(input * (inUsd ? usdAzn : 1));
+    if (!next.isFinite) return;
+    costC.text = _amount(current - automaticCost + next);
+    automaticCost = next;
+  }
   final sellC = TextEditingController(text: _amount(deal?.sellAzn));
   String? error;
   bool saving = false;
@@ -45,14 +57,15 @@ Future<bool> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
                 Expanded(
                   child: TextField(
                     controller: buyC,
+                      onChanged: (_) => updateCosts(),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(labelText: 'Alış qiyməti', suffixText: inUsd ? '\$' : '₼'),
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
-                GlowChip(label: '\$', selected: inUsd, onTap: () => setS(() => inUsd = true)),
+                  GlowChip(label: '\$', selected: inUsd, onTap: () => setS(() { inUsd = true; updateCosts(); })),
                 const SizedBox(width: AppSpace.compact),
-                GlowChip(label: '₼', selected: !inUsd, onTap: () => setS(() => inUsd = false)),
+                  GlowChip(label: '₼', selected: !inUsd, onTap: () => setS(() { inUsd = false; updateCosts(); })),
               ]),
               const SizedBox(height: AppSpace.control),
               TextField(
@@ -93,18 +106,25 @@ Future<bool> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
                     setS(() => error = 'Adı və məbləğləri yoxla. Alış sıfırdan böyük olmalıdır. Nümunə 120,50');
                     return;
                   }
-                  saving = true;
+                    final adjustedCost = calculateCosts == null ? cost :
+                        cost - automaticCost + calculateCosts(buy);
+                    if (!adjustedCost.isFinite || adjustedCost < 0) {
+                      setS(() => error = 'Əlavə xərcləri yoxla.');
+                      return;
+                    }
+                    saving = true;
                   final d = deal ??
                       Deal(id: DateTime.now().microsecondsSinceEpoch.toString(), name: '', buyAzn: 0);
                   d
                     ..name = nameC.text.trim()
                     ..buyAzn = buy
-                    ..costsAzn = cost
+                      ..costsAzn = adjustedCost
                     ..note = noteC.text.trim();
                   if (sell != null && d.sellAzn == null) d.soldAt = DateTime.now();
                   if (sell == null) d.soldAt = null;
                   d.sellAzn = sell;
                   await Journal.instance.upsert(d);
+                    onSaved?.call(d);
                   if (!ctx.mounted) return;
                   HapticFeedback.mediumImpact();
                   Navigator.of(ctx).pop(true);

@@ -370,12 +370,23 @@ class _BidScreenState extends State<BidScreen> {
       ),
     );
     if (bid == null || !bid.isFinite || bid <= 0 || !mounted) return;
-    final value = bid * (1 + s.salesTaxPct / 100) + s.usShip + max.cargo;
-    final cu = customsFor(valueUsd: value, laptop: it.isLaptop, s: s);
+    double valueFor(double amount) => amount * (1 + s.salesTaxPct / 100) + s.usShip + max.cargo;
+    double costsFor(double buyAzn) {
+      final amount = buyAzn / s.usdAzn;
+      final customs = customsFor(valueUsd: valueFor(amount), laptop: it.isLaptop, s: s);
+      return (max.cargo + s.usShip + customs.duty) * s.usdAzn + customs.feeAzn + max.fixedAzn + amount * s.salesTaxPct / 100 * s.usdAzn;
+    }
+    var value = valueFor(bid);
+    var cu = customsFor(valueUsd: value, laptop: it.isLaptop, s: s);
     final saved = await openDealSheet(
       context,
       name: it.name.replaceAll(' ★', ''),
       buyUsd: bid,
+      calculateCosts: costsFor,
+      onSaved: (deal) {
+        value = valueFor(deal.buyAzn / s.usdAzn);
+        cu = customsFor(valueUsd: value, laptop: it.isLaptop, s: s);
+      },
       costsAzn: (max.cargo + s.usShip + cu.duty) * s.usdAzn + cu.feeAzn + max.fixedAzn + bid * s.salesTaxPct / 100 * s.usdAzn,
     );
     if (!saved) return;
