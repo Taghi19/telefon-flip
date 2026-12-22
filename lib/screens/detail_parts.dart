@@ -223,14 +223,14 @@ class _SheetHandle extends StatelessWidget {
 }
 
 /// min / maks rəqəm sahələri.
-Widget rangeFields(TextEditingController a, TextEditingController b, {String la = 'min', String lb = 'maks'}) =>
+Widget rangeFields(TextEditingController a, TextEditingController b, {String la = 'min', String lb = 'maks', bool price = false}) =>
     Row(children: [
       Expanded(
         child: TextField(
           controller: a,
           autofocus: true,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: price ? null : [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(labelText: la),
         ),
       ),
@@ -239,7 +239,7 @@ Widget rangeFields(TextEditingController a, TextEditingController b, {String la 
         child: TextField(
           controller: b,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: price ? null : [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(labelText: lb),
         ),
       ),

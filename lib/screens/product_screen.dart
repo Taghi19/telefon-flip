@@ -1,5 +1,5 @@
+import '../price_input.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../models.dart';
 import '../product_search.dart';
@@ -165,15 +165,15 @@ class _ProductScreenState extends State<ProductScreen> {
   void _priceSheet() {
     final minC = TextEditingController(text: _min?.toString() ?? '');
     final maxC = TextEditingController(text: _max?.toString() ?? '');
+    String? priceError;
     _sheet(
       'Qiymət aralığı',
-      (ctx, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      (ctx, setSheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
             child: TextField(
               controller: minC,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(hintText: 'Min ₼'),
             ),
           ),
@@ -182,11 +182,14 @@ class _ProductScreenState extends State<ProductScreen> {
             child: TextField(
               controller: maxC,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(hintText: 'Max ₼'),
             ),
           ),
         ]),
+        if (priceError != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Semantics(liveRegion: true, child: Text(priceError!)),
+        ],
         const SizedBox(height: AppSpace.lg),
         Row(children: [
           Expanded(
@@ -206,10 +209,15 @@ class _ProductScreenState extends State<ProductScreen> {
               label: 'Tətbiq et',
               icon: Icons.check_rounded,
               onTap: () {
+                final error = priceRangeError(minC.text, maxC.text);
+                if (error != null) {
+                  setSheet(() => priceError = error);
+                  return;
+                }
                 Navigator.pop(ctx);
                 _toggle(() {
-                  _min = int.tryParse(minC.text);
-                  _max = int.tryParse(maxC.text);
+                  _min = parsePriceInput(minC.text);
+                  _max = parsePriceInput(maxC.text);
                 });
               },
             ),

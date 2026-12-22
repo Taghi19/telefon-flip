@@ -1,3 +1,4 @@
+import '../price_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -62,10 +63,12 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _search() async {
+    final priceError = priceRangeError(_minCtl.text, _maxCtl.text);
+    if (priceError != null) { _snack(priceError); return; }
     FocusScope.of(context).unfocus();
     final f = _f!;
-    f.minPrice = int.tryParse(_minCtl.text.trim());
-    f.maxPrice = int.tryParse(_maxCtl.text.trim());
+    f.minPrice = parsePriceInput(_minCtl.text);
+    f.maxPrice = parsePriceInput(_maxCtl.text);
     f.keywords = _kwCtl.text;
     if (f.sources.isEmpty) {
       _snack('Ən az bir sayt seç');
@@ -200,7 +203,6 @@ class _SearchScreenState extends State<SearchScreen> {
               controller: _minCtl,
               autofocus: true,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(labelText: 'min'),
             ),
           ),
@@ -209,7 +211,6 @@ class _SearchScreenState extends State<SearchScreen> {
             child: TextField(
               controller: _maxCtl,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(labelText: 'maks'),
             ),
           ),

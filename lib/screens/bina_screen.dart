@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../price_input.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -75,10 +76,12 @@ class _BinaScreenState extends State<BinaScreen> {
   }
 
   Future<void> _search() async {
+    final priceError = priceRangeError(_pFrom.text, _pTo.text);
+    if (priceError != null) { _snack(priceError); return; }
     FocusScope.of(context).unfocus();
     final f = _f!
-      ..priceFrom = _int(_pFrom)
-      ..priceTo = _int(_pTo)
+      ..priceFrom = parsePriceInput(_pFrom.text)
+      ..priceTo = parsePriceInput(_pTo.text)
       ..areaFrom = _int(_aFrom)
       ..areaTo = _int(_aTo);
     await (await SharedPreferences.getInstance()).setString(_prefsKey, jsonEncode(f.toJson()));
@@ -178,7 +181,7 @@ class _BinaScreenState extends State<BinaScreen> {
 
   void _editPrice() {
     final f = _f!;
-    showFilterSheet(context, 'Qiymət (₼${f.deal.suffix})', (_) => rangeFields(_pFrom, _pTo), onClosed: _refresh);
+    showFilterSheet(context, 'Qiymət (₼${f.deal.suffix})', (_) => rangeFields(_pFrom, _pTo, price: true), onClosed: _refresh);
   }
 
   void _editArea(bool isLand) =>

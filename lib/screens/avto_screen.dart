@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../price_input.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -70,13 +71,15 @@ class _AvtoScreenState extends State<AvtoScreen> {
   int? _int(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^\d]'), ''));
 
   Future<void> _search() async {
+    final priceError = priceRangeError(_pFrom.text, _pTo.text);
+    if (priceError != null) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(priceError))); return; }
     FocusScope.of(context).unfocus();
     final f = _f!;
     f
       ..yearFrom = _int(_yFrom)
       ..yearTo = _int(_yTo)
-      ..priceFrom = _int(_pFrom)
-      ..priceTo = _int(_pTo)
+      ..priceFrom = parsePriceInput(_pFrom.text)
+      ..priceTo = parsePriceInput(_pTo.text)
       ..mileageTo = _int(_km);
     await _save(f);
     setState(() {
@@ -175,7 +178,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
   void _editYears() =>
       showFilterSheet(context, 'Buraxılış ili', (_) => rangeFields(_yFrom, _yTo), onClosed: _refresh);
 
-  void _editPrice() => showFilterSheet(context, 'Qiymət (₼)', (_) => rangeFields(_pFrom, _pTo), onClosed: _refresh);
+  void _editPrice() => showFilterSheet(context, 'Qiymət (₼)', (_) => rangeFields(_pFrom, _pTo, price: true), onClosed: _refresh);
 
   void _editKm() => showFilterSheet(
         context,
