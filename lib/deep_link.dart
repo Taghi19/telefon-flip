@@ -32,6 +32,18 @@ const _ua =
 
 class DeepLinks {
   static StreamSubscription<Uri>? _sub;
+  static bool _gateLocked = true;
+  static final Map<String, Uri> _pending = {};
+  static final Set<String> _active = {};
+  static String _key(Source source, String id) => '${source.name}:$id';
+  static void setGateLocked(bool locked) {
+    _gateLocked = locked;
+    if (locked) return;
+    final pending = _pending.values.toList();
+    _pending.clear();
+    for (final uri in pending) { _handle(uri); }
+  }
+  static void _release(Source source, String id) => _active.remove(_key(source, id));
 
   /// Tətbiq açılanda bir dəfə çağırılır. İlk link də bu axınla gəlir.
   static void init() {
@@ -64,11 +76,17 @@ class DeepLinks {
   static void _handle(Uri u) {
     final p = parse(u);
     if (p == null) return;
+    final key = _key(p.source, p.id);
+    if (_active.contains(key)) return;
+    if (_gateLocked) { _pending[key] = u; return; }
+    _active.add(key);
     var tries = 0;
     void go() {
+      if (_gateLocked) { _active.remove(key); _pending[key] = u; return; }
       final nav = appNavigatorKey.currentState;
       if (nav == null) {
-        if (tries++ < 50) Future.delayed(const Duration(milliseconds: 200), go);
+        if (tries++ < 50) { Future.delayed(const Duration(milliseconds: 200), go); }
+        else { _active.remove(key); }
         return;
       }
       nav.push(fadeScaleRoute(DeepLinkScreen(source: p.source, id: p.id)));
@@ -198,6 +216,12 @@ class DeepLinkScreen extends StatefulWidget {
 
 class _DeepLinkScreenState extends State<DeepLinkScreen> {
   String? _error;
+  bool _replaced = false;
+  @override
+  void dispose() {
+    if (!_replaced) DeepLinks._release(widget.source, widget.id);
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -210,11 +234,14 @@ class _DeepLinkScreenState extends State<DeepLinkScreen> {
     try {
       final l = await DeepLinks.load(widget.source, widget.id);
       if (!mounted) return;
-      Navigator.of(context).replace(oldRoute: ModalRoute.of(context)!, newRoute: fadeScaleRoute(DetailScreen(
+      final route = fadeScaleRoute(DetailScreen(
         listing: l,
         heroTag: 'dl${l.uid}',
         generic: l.modelKey == null,
-      )));
+      ));
+      _replaced = true;
+      route.popped.whenComplete(() => DeepLinks._release(widget.source, widget.id));
+      Navigator.of(context).replace(oldRoute: ModalRoute.of(context)!, newRoute: route);
     } on AdGoneException {
       if (mounted) setState(() => _error = 'Elan saytdan silinib — çox güman satılıb.');
     } catch (e) {
