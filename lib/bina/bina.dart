@@ -352,16 +352,24 @@ query SearchItems($first: Int, $filter: ItemFilter, $sort: ItemConnectionSort!, 
     if (conn == null) {
       throw Exception('bina.az: ${errs != null && errs.isNotEmpty ? (errs.first as Map)['message'] : 'boş cavab'}');
     }
-    final items = <HomeListing>[
-      for (final e in (conn['edges'] as List? ?? const []))
-        if (e is Map && e['node'] is Map) HomeListing.fromNode(Map<String, dynamic>.from(e['node'] as Map)),
-    ];
+    final items = <HomeListing>[];
+    for (final e in (conn['edges'] as List? ?? const [])) {
+      try {
+        if (e is! Map || e['node'] is! Map) continue;
+        final item = HomeListing.fromNode(Map<String, dynamic>.from(e['node'] as Map));
+        if (!RegExp(r'^\d+$').hasMatch(item.id) || item.price <= 0) continue;
+        items.add(item);
+      } catch (_) {
+        continue;
+      }
+    }
     final pi = conn['pageInfo'] as Map? ?? const {};
     return BinaPage(
       items,
       (conn['totalCount'] as num?)?.toInt() ?? items.length,
       pi['endCursor'] as String?,
-      pi['hasNextPage'] == true,
+      pi['hasNextPage'] == true && pi['endCursor'] is String &&
+          (pi['endCursor'] as String).isNotEmpty && pi['endCursor'] != cursor,
     );
   }
 

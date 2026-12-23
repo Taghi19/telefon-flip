@@ -75,6 +75,10 @@ class ProductSearch {
           throw Exception('tap.az cavabı boş');
         }
         for (final a in ads['nodes'] as List) {
+          if (a is! Map) {
+            onPartial?.call('Bəzi elanlar oxunmadı.');
+            continue;
+          }
           try {
             final id = '${a['legacyResourceId']}';
             final price = num.tryParse('${a['price']}');
@@ -90,15 +94,16 @@ class ProductSearch {
               updatedAt: DateTime.tryParse((a['updatedAt'] ?? '') as String),
               thumb: a['photo']?['url'] as String?,
             ));
-          } on TypeError {
-            continue;
-          } on ArgumentError {
+          } catch (_) {
+            onPartial?.call('Bəzi elanlar oxunmadı.');
             continue;
           }
         }
         final pi = ads['pageInfo'];
         if (pi == null || pi['hasNextPage'] != true) break;
-        after = pi['endCursor'];
+        final next = pi['endCursor'];
+        if (next is! String || next.isEmpty || next == after) break;
+        after = next;
       } catch (_) {
         if (out.isEmpty || onPartial == null) rethrow;
         onPartial('Sonrakı səhifə yüklənmədi. Nəticələr natamamdır.');
