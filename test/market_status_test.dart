@@ -27,6 +27,11 @@ void main() {
         }
       });
   int calls = 0;
+  setUp(() {
+    b.resetForTesting();
+    SharedPreferences.setMockInitialValues({});
+    calls = 0;
+  });
   Future<void> send(String body, {int code = 200, bool force = true}) =>
       http.runWithClient(
           () => b.load(force: force),

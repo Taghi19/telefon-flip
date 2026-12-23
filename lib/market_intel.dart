@@ -54,6 +54,14 @@ class MarketIntel extends ChangeNotifier {
   MarketIntel._();
   static final MarketIntel instance = MarketIntel._();
 
+  @visibleForTesting
+  void resetForTesting() {
+    assert(!_loading && _flight == null);
+    _data = const {};
+    _fetched = null;
+    error = null;
+  }
+
   static const url = 'https://raw.githubusercontent.com/Taghi19/telefon-flip/data/market.json';
   static const _key = 'market_intel_v1';
   static const _ttl = Duration(minutes: 10);
@@ -111,7 +119,11 @@ class MarketIntel extends ChangeNotifier {
   }
 
   /// Keşdən dərhal yüklə, köhnədirsə arxada yenilə.
-  Future<void> load({bool force = false}) async {
+  Future<void>? _flight;
+  Future<void> load({bool force = false}) =>
+      _flight ??= _load(force: force).whenComplete(() => _flight = null);
+
+  Future<void> _load({bool force = false}) async {
     if (_data.isEmpty) {
       final s = (await SharedPreferences.getInstance()).getString(_key);
       if (s != null) {
@@ -130,7 +142,16 @@ class MarketIntel extends ChangeNotifier {
           .timeout(const Duration(seconds: 15));
       if (r.statusCode == 200) {
         final body = utf8.decode(r.bodyBytes);
-        _data = _validated(body);
+        final incoming = _validated(body);
+        final incomingTime = DateTime.parse('${incoming['updated']}');
+        if (updated != null && incomingTime.isBefore(updated!)) {
+          throw const FormatException('Köhnə bazar məlumatı');
+        }
+        if ((modelCount > 0 || signalCount > 0) &&
+            (incoming['models'] as Map).isEmpty && (incoming['listings'] as Map).isEmpty) {
+          throw const FormatException('Boş bazar məlumatı');
+        }
+        _data = incoming;
         _fetched = DateTime.now();
         error = null;
         await (await SharedPreferences.getInstance()).setString(_key, body);
