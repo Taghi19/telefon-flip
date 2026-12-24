@@ -451,11 +451,9 @@ class _Histogram extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: AppSpace.compact),
-      Row(children: [
+      Wrap(alignment: WrapAlignment.spaceBetween, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
         Text('${stats.histFrom.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
-        const Spacer(),
         Text('qiymət paylanması', style: context.type.caption.copyWith(color: context.palette.faint)),
-        const Spacer(),
         Text('${stats.histTo.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
       ]),
     ]);
