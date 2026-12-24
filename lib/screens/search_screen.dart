@@ -23,6 +23,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   SearchFilters? _f;
   bool _busy = false;
+  Widget? _pendingResults;
   String _progress = '';
   final _minCtl = TextEditingController();
   final _maxCtl = TextEditingController();
@@ -63,6 +64,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _search() async {
+    if (_busy || _f == null) return;
     final priceError = priceRangeError(_minCtl.text, _maxCtl.text);
     if (priceError != null) { _snack(priceError); return; }
     FocusScope.of(context).unfocus();
@@ -78,24 +80,34 @@ class _SearchScreenState extends State<SearchScreen> {
       _snack('Ən az bir model və növ seç');
       return;
     }
-    await AppSettings.saveFilters(f);
     setState(() {
       _busy = true;
+      _pendingResults = null;
       _progress = 'Başlayır...';
     });
     try {
+      await AppSettings.saveFilters(f);
+      if (!mounted) return;
       final pages = await AppSettings.pages();
       final res = await SearchService.run(f, pages: pages, onProgress: (s) {
         if (mounted) setState(() => _progress = s);
       });
       await Favorites.instance.refreshFrom(res.items);
       if (!mounted) return;
-      await Navigator.of(context).push(fadeScaleRoute(ResultsScreen(result: res)));
+      setState(() => _pendingResults = ResultsScreen(result: res));
+      if (TickerMode.of(context) && ModalRoute.of(context)?.isCurrent == true) _openResults();
     } catch (e) {
-      _snack('Xəta: ${'$e'.replaceFirst('Exception: ', '')}');
+      if (mounted) _snack('Xəta: ${'$e'.replaceFirst('Exception: ', '')}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _openResults() {
+    final page = _pendingResults;
+    if (page == null) return;
+    setState(() => _pendingResults = null);
+    Navigator.of(context).push(fadeScaleRoute(page));
   }
 
   void _snack(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
@@ -319,6 +331,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 subtitle: 'tap.az və lalafo-da bazardan ucuz iPhone-lar',
               ),
               const SizedBox(height: AppSpace.lg),
+              if (_pendingResults != null) ...[
+                GradientButton(label: 'Hazır nəticələrə bax', icon: Icons.list_alt_rounded, onTap: _openResults),
+                const SizedBox(height: AppSpace.md),
+              ],
               ListenableBuilder(
                 listenable: Listenable.merge([Favorites.instance, RecentPhones.instance, phoneCompare]),
                 builder: (context, _) => Row(children: [

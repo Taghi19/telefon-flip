@@ -215,7 +215,9 @@ class CarFilters {
 }
 
 class CarSearchResult {
-  CarSearchResult(this.items, this.scanned, this.errors);
+  CarSearchResult(this.items, this.scanned, this.errors, {List<String>? sourceOrder})
+      : sourceOrder = sourceOrder ?? items.map((l) => l.id).toList();
+  final List<String> sourceOrder;
   final List<CarListing> items; // filtrlənmiş, ən ucuzdan
   final int scanned;
   final List<String> errors;

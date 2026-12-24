@@ -231,7 +231,7 @@ Future<CarSearchResult> searchCars(CarFilters f, {void Function(String)? onProgr
     if (f.hideToOrder && l.toOrder) return false;
     if (f.minDiscount > 0) {
       final d = l.discount;
-      // Ortası bilinməyənlər yalnız qiyməti enibsə göstərilir
+      // Bazar ortası bilinmədən faiz endirimini təsdiqləmək mümkün deyil.
       if (d == null) return false;
       if (d * 100 + 1e-9 < f.minDiscount) return false;
     }
@@ -241,5 +241,5 @@ Future<CarSearchResult> searchCars(CarFilters f, {void Function(String)? onProgr
   if (f.minDiscount > 0) filtered.sort((a, b) => (b.discount ?? -1).compareTo(a.discount ?? -1));
   await CarStore.instance.refreshFrom(list);
 
-  return CarSearchResult(filtered, list.length, errors);
+  return CarSearchResult(filtered, list.length, errors, sourceOrder: list.map((l) => l.id).toList());
 }
