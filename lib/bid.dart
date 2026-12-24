@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
+import 'package:html/parser.dart' as html_parser;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analysis.dart' show parseModel, isPhoneAccessory;
@@ -461,12 +462,15 @@ class BidStore {
 
   // ── Xüsusi modellər ──
   Future<void> addCustom(CatalogItem it) async {
+    if (!it.kg.isFinite || it.kg <= 0) throw const FormatException('Çəki sıfırdan böyük olmalıdır.');
+    _requestVersions[it.id] = ++_nextVersion;
     custom.removeWhere((e) => e.id == it.id);
     custom.add(it);
     await _saveCustom();
   }
 
   Future<void> removeCustom(CatalogItem it) async {
+    _requestVersions[it.id] = ++_nextVersion;
     custom.removeWhere((e) => e.id == it.id);
     prices.remove(it.id);
     await _saveCustom();
@@ -794,6 +798,7 @@ List<CatalogItem> searchCatalog(String q) {
 
 /// eBay (və ya istənilən) başlıqdan kataloq modelini tap.
 CatalogItem? matchTitle(String title) {
+  if (RegExp(r'\b(case only|empty box|box only|for parts|parts only|replica|icloud locked|activation locked|not working|replacement case|controller only)\b', caseSensitive: false).hasMatch(title)) return null;
   final pm = parseModel(title);
   if (pm != null && pm.storage.isNotEmpty) {
     for (final it in catalog) {
@@ -828,10 +833,10 @@ CatalogItem? matchTitle(String title) {
 Future<String?> fetchPageTitle(String url) async {
   try {
     final r = await http.get(Uri.parse(url.trim()), headers: {'user-agent': _ua}).timeout(const Duration(seconds: 8));
-    final html = utf8.decode(r.bodyBytes, allowMalformed: true);
-    final og = RegExp(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"').firstMatch(html);
-    final t = og?.group(1) ?? RegExp(r'<title>([^<]+)</title>').firstMatch(html)?.group(1);
-    return t?.replaceAll(RegExp(r'\s*\|\s*eBay.*$'), '').replaceAll('&amp;', '&').trim();
+    if (r.statusCode != 200) return null;
+    final doc = html_parser.parse(utf8.decode(r.bodyBytes, allowMalformed: true));
+    final t = doc.querySelector('meta[property="og:title"]')?.attributes['content'] ?? doc.querySelector('title')?.text;
+    return t?.replaceAll(RegExp(r'\s*\|\s*eBay.*$'), '').trim();
   } catch (_) {
     return null;
   }

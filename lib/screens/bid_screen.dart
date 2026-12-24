@@ -27,6 +27,7 @@ class _BidScreenState extends State<BidScreen> {
   final Set<String> _cond = {};
   bool _linkBusy = false;
   String? _linkTitle;
+  int _linkGeneration = 0;
 
   /// Vəziyyətə görə Bakı satış qiymətinin əmsalı
   static const _conds = {
@@ -79,7 +80,12 @@ class _BidScreenState extends State<BidScreen> {
   }
 
   Future<void> _onQuery(String v) async {
-    setState(() {});
+    final generation = ++_linkGeneration;
+    setState(() {
+      _linkBusy = false;
+      _linkTitle = null;
+      _cond.clear();
+    });
     final t = v.trim();
     if (!t.startsWith('http') || !t.contains('.')) return;
     setState(() {
@@ -87,7 +93,7 @@ class _BidScreenState extends State<BidScreen> {
       _linkTitle = null;
     });
     final title = await fetchPageTitle(t);
-    if (!mounted) return;
+    if (!mounted || generation != _linkGeneration) return;
     final it = title == null ? null : matchTitle(title);
     setState(() {
       _linkBusy = false;
@@ -101,9 +107,15 @@ class _BidScreenState extends State<BidScreen> {
     }
   }
 
+  void _clearQuery() {
+    _q.clear();
+    _onQuery('');
+  }
+
   Future<void> _addCustom() async {
     final nameC = TextEditingController();
     final kgC = TextEditingController(text: '1');
+    String? weightError;
     var phone = false;
     var laptop = false;
     await showModalBottomSheet<void>(
@@ -127,7 +139,7 @@ class _BidScreenState extends State<BidScreen> {
               TextField(
                 controller: kgC,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Kargo çəkisi', suffixText: 'kq'),
+                decoration: InputDecoration(labelText: 'Kargo çəkisi', suffixText: 'kq', errorText: weightError),
               ),
               Row(children: [
                 const Expanded(child: Text('Noutbuk/kompüter (5% rüsum)')),
@@ -140,9 +152,15 @@ class _BidScreenState extends State<BidScreen> {
                 height: AppSize.action,
                 onTap: () async {
                   if (nameC.text.trim().length < 2) return;
+                  final kg = double.tryParse(kgC.text.trim().replaceAll(',', '.'));
+                  if (kg == null || !kg.isFinite || kg <= 0 ||
+                      !RegExp(r'^\d+(?:[.,]\d+)?$').hasMatch(kgC.text.trim())) {
+                    setS(() => weightError = 'Düzgün müsbət çəki yaz. Məsələn: 0,75');
+                    return;
+                  }
                   final it = CatalogItem.custom(
                     name: nameC.text.trim(),
-                    kg: double.tryParse(kgC.text.replaceAll(',', '.')) ?? 1,
+                    kg: kg,
                     phone: phone,
                     laptop: laptop,
                   );
@@ -457,7 +475,7 @@ class _BidScreenState extends State<BidScreen> {
                           ? null
                           : IconButton(
                               icon: const Icon(Icons.close_rounded),
-                              onPressed: () => setState(() => _q.clear()),
+                              onPressed: _clearQuery,
                             ),
                     ),
                   ),
@@ -581,7 +599,7 @@ class _BidScreenState extends State<BidScreen> {
                   IconButton(tooltip: 'Sil', icon: Icon(Icons.delete_outline, color: context.palette.red),
                     onPressed: () async {
                       await store.removeCustom(it);
-                      if (mounted) setState(() => _q.clear());
+                      if (mounted) _clearQuery();
                     }),
               ]),
             ]);
