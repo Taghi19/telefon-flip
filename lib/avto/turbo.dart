@@ -91,7 +91,7 @@ class TurboAz {
     add('q[year_to]', f.yearTo);
     add('q[price_from]', f.priceFrom);
     add('q[price_to]', f.priceTo);
-    if (f.priceFrom != null || f.priceTo != null) add('q[currency]', 'azn');
+    add('q[currency]', 'azn');
     add('q[mileage_to]', f.mileageTo);
     if (f.notCrashed) add('q[crashed]', 0);
     if (f.notPainted) add('q[painted]', 0);
@@ -119,14 +119,16 @@ class TurboAz {
     if (id == null) return null;
 
     final priceText = c.querySelector('.products-i__price')?.text.trim() ?? '';
-    final price = int.tryParse(priceText.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+    final price = _aznPrice(priceText) ?? 0;
     if (price == 0) return null;
 
     final attrs = c.querySelector('.products-i__attributes')?.text ?? '';
     final year = int.tryParse(RegExp(r'\b(19|20)\d{2}\b').firstMatch(attrs)?.group(0) ?? '');
-    final engine = double.tryParse(RegExp(r'(\d+(?:\.\d+)?)\s*L').firstMatch(attrs)?.group(1) ?? '');
-    final km = int.tryParse(
-        (RegExp(r'([\d ]+)\s*km').firstMatch(attrs)?.group(1) ?? '').replaceAll(' ', ''));
+    final engine = double.tryParse((RegExp(r'(\d+(?:[.,]\d+)?)\s*L\b', caseSensitive: false)
+        .firstMatch(attrs)?.group(1) ?? '').replaceAll(',', '.'));
+    final distance = RegExp(r'(\d[\d\s\u00a0\u202f.,]*)\s*(km|mil)\b', caseSensitive: false).firstMatch(attrs);
+    final value = distance == null ? null : _number(distance.group(1)!);
+    final km = value == null ? null : (value * (distance!.group(2)!.toLowerCase() == 'mil' ? 1.609344 : 1)).round();
 
     final dt = c.querySelector('.products-i__datetime')?.text.trim() ?? '';
     final comma = dt.indexOf(',');
@@ -151,6 +153,30 @@ class TurboAz {
       toOrder: labels.contains('Sifarişlə') || city == 'Sifarişlə',
       hasVinLabel: labels.contains('VIN'),
     );
+  }
+
+  // Read one localized amount, never concatenate separate amounts or units.
+  static double? _number(String raw) {
+    var text = raw.trim().replaceAll(RegExp(r'[\s\u00a0\u202f]'), '');
+    if (!RegExp(r'^\d+(?:[.,]\d+)*$').hasMatch(text)) return null;
+    final decimal = RegExp(r'[.,]\d{1,2}$').firstMatch(text);
+    if (decimal != null) {
+      final whole = text.substring(0, decimal.start);
+      if (!RegExp(r'^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$').hasMatch(whole)) return null;
+      text = '${whole.replaceAll(RegExp(r'[.,]'), '')}.${text.substring(decimal.start + 1)}';
+    } else {
+      if (!RegExp(r'^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$').hasMatch(text)) return null;
+      text = text.replaceAll(RegExp(r'[.,]'), '');
+    }
+    final value = double.tryParse(text);
+    return value != null && value.isFinite && value <= 1e12 ? value : null;
+  }
+
+  static int? _aznPrice(String text) {
+    final match = RegExp(r'([+-]?\d[\d\s\u00a0\u202f.,]*)\s*(?:₼|AZN\b)', caseSensitive: false).firstMatch(text);
+    if (match == null || match.group(1)!.startsWith('-')) return null;
+    final value = _number(match.group(1)!);
+    return value != null && value > 0 ? value.round() : null;
   }
 
   /// "bugün 14:07", "dünən 16:15", "05.12.2026 10:30"
@@ -212,10 +238,8 @@ class TurboAz {
 
     // Detal səhifəsindəki qiymət AZN-dirsə, onu götür (kartdakı köhnə ola bilər)
     final p = doc.querySelector('.product-price__i--bold')?.text ?? '';
-    if (p.contains('₼')) {
-      final v = int.tryParse(p.replaceAll(RegExp(r'[^\d]'), ''));
-      if (v != null && v > 0) l.price = v;
-    }
+    final v = _aznPrice(p);
+    if (v != null && v > 0) l.price = v;
     l.detailsLoaded = true;
   }
 }
