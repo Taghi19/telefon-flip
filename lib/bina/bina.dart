@@ -413,7 +413,10 @@ query SearchItems($first: Int, $filter: ItemFilter, $sort: ItemConnectionSort!, 
         ];
         final price = it['price'] as Map?;
         final total = (price?['total'] as num?)?.round();
-        if (total != null && total > 0) l.price = total;
+        if (total != null && total > 0) {
+          l.price = total;
+          if (price?['currency'] is String) l.currency = price!['currency'] as String;
+        }
         await _loadCoords(l);
         return;
       } catch (e) {
@@ -521,6 +524,8 @@ class HomeStore extends ChangeNotifier {
 
   final List<HomeListing> _fav = [];
   final Map<String, int> _savedPrice = {};
+  final Map<String, String> _savedCurrency = {};
+  final Map<String, String> _savedDeal = {};
   final List<HomeListing> _recent = [];
   bool _loaded = false;
 
@@ -528,7 +533,8 @@ class HomeStore extends ChangeNotifier {
   List<HomeListing> get recent => List.unmodifiable(_recent);
   int? dropOf(HomeListing l) {
     final s = _savedPrice[l.id];
-    return s != null && l.price < s ? s - l.price : null;
+    return s != null && l.price > 0 && l.price < s &&
+        _savedCurrency[l.id] == l.currency && _savedDeal[l.id] == l.deal.name ? s - l.price : null;
   }
 
   Future<void> load() async {
@@ -547,6 +553,8 @@ class HomeStore extends ChangeNotifier {
           final l = HomeListing.fromJson(m['l'] as Map<String, dynamic>);
           _fav.add(l);
           _savedPrice[l.id] = (m['p'] as num?)?.toInt() ?? l.price;
+          _savedCurrency[l.id] = '${m['savedCurrency'] ?? l.currency}';
+          _savedDeal[l.id] = '${m['savedDeal'] ?? l.deal.name}';
         }
       }
       final r = p.getString(_recentKey);
@@ -566,9 +574,13 @@ class HomeStore extends ChangeNotifier {
     if (nowSaved) {
       _fav.insert(0, l);
       _savedPrice[l.id] = l.price;
+      _savedCurrency[l.id] = l.currency;
+      _savedDeal[l.id] = l.deal.name;
     } else {
       _fav.removeAt(i);
       _savedPrice.remove(l.id);
+      _savedCurrency.remove(l.id);
+      _savedDeal.remove(l.id);
     }
     notifyListeners();
     await _save();
@@ -597,7 +609,8 @@ class HomeStore extends ChangeNotifier {
     var changed = false;
     for (var i = 0; i < _fav.length; i++) {
       final f = byId[_fav[i].id];
-      if (f != null && f.price != _fav[i].price) {
+      if (f != null && f.price > 0 && (f.price != _fav[i].price ||
+          f.currency != _fav[i].currency || f.deal != _fav[i].deal)) {
         _fav[i] = f;
         changed = true;
       }
@@ -611,7 +624,11 @@ class HomeStore extends ChangeNotifier {
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setString(
-        _favKey, jsonEncode([for (final l in _fav) {'l': l.toJson(), 'p': _savedPrice[l.id] ?? l.price}]));
+        _favKey, jsonEncode([for (final l in _fav) {
+          'l': l.toJson(), 'p': _savedPrice[l.id] ?? l.price,
+          'savedCurrency': _savedCurrency[l.id] ?? l.currency,
+          'savedDeal': _savedDeal[l.id] ?? l.deal.name,
+        }]));
     await p.setString(_recentKey, jsonEncode(_recent.map((e) => e.toJson()).toList()));
   }
 }
