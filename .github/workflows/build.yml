@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [redesign]
+    branches: [redesign, android-push]
   workflow_dispatch: {}   # Actions -> build -> Run workflow
 
 jobs:
