@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'analysis.dart';
 import 'recent.dart';
 
 class SavedItem {
@@ -108,6 +109,8 @@ class Favorites extends ChangeNotifier {
 
   /// Axtarışda eyni elan yenidən gələndə qiyməti yenilə.
   Future<void> refreshFrom(List<Listing> fresh) async {
+    await load();
+    fresh = fresh.where((l) => l.price > 0).toList();
     phoneCompare.refreshFrom(fresh);
     var changed = false;
     for (var i = 0; i < _items.length; i++) {
@@ -119,6 +122,13 @@ class Favorites extends ChangeNotifier {
           f.sim ??= old.listing.sim;
           f.median ??= old.listing.median;
           f.modelKey ??= old.listing.modelKey;
+          final keep = List<String>.from(f.warnings);
+          final keepFlags = <String>{...f.redFlags,
+            if (f.description == null || f.description!.trim().isEmpty) ...old.listing.redFlags};
+          analyzeText(f);
+          f.redFlags.addAll(keepFlags.where((flag) => !f.redFlags.contains(flag)));
+          f.warnings.addAll(keep.where((w) => !f.warnings.contains(w)));
+          scamCheck(f);
           _items[i] = SavedItem(listing: f, savedAt: old.savedAt, savedPrice: old.savedPrice, note: old.note);
           changed = true;
         }

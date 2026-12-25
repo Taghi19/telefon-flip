@@ -91,6 +91,12 @@ class CarListing {
         'vinLabel': hasVinLabel,
         'median': median,
         'sample': sampleSize,
+        'description': description,
+        'props': props,
+        'photos': photos,
+        'vin': vin,
+        'flags': redFlags,
+        'warnings': warnings,
       };
 
   static CarListing fromJson(Map<String, dynamic> j) => CarListing(
@@ -110,7 +116,13 @@ class CarListing {
         hasVinLabel: (j['vinLabel'] as bool?) ?? false,
       )
         ..median = (j['median'] as num?)?.toDouble()
-        ..sampleSize = (j['sample'] as num?)?.toInt() ?? 0;
+        ..sampleSize = (j['sample'] as num?)?.toInt() ?? 0
+        ..description = j['description'] as String?
+        ..props = (j['props'] as Map? ?? const {}).map((k, v) => MapEntry('$k', '$v'))
+        ..photos = (j['photos'] as List? ?? const []).whereType<String>().toList()
+        ..vin = j['vin'] as String?
+        ..redFlags = (j['flags'] as List? ?? const []).whereType<String>().toList()
+        ..warnings = (j['warnings'] as List? ?? const []).whereType<String>().toList();
 
   String get subtitle => [
         if (year != null) '$year',

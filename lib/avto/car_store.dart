@@ -102,6 +102,7 @@ class CarStore extends ChangeNotifier {
     for (var i = 0; i < _fav.length; i++) {
       final f = byId[_fav[i].car.id];
       if (f != null) {
+          _keepKnownDetails(f, _fav[i].car);
         _fav[i] = SavedCar(car: f, savedAt: _fav[i].savedAt, savedPrice: _fav[i].savedPrice);
         changed = true;
       }
@@ -109,6 +110,7 @@ class CarStore extends ChangeNotifier {
     for (var i = 0; i < _recent.length; i++) {
       final freshItem = byId[_recent[i].id];
       if (freshItem != null) {
+          _keepKnownDetails(freshItem, _recent[i]);
         _recent[i] = freshItem;
         changed = true;
       }
@@ -117,6 +119,16 @@ class CarStore extends ChangeNotifier {
       notifyListeners();
       await _save();
     }
+  }
+
+  void _keepKnownDetails(CarListing fresh, CarListing old) {
+    if (fresh.detailsLoaded) return;
+    fresh.description ??= old.description;
+    fresh.vin ??= old.vin;
+    if (fresh.props.isEmpty) fresh.props = Map.of(old.props);
+    if (fresh.photos.isEmpty) fresh.photos = List.of(old.photos);
+    fresh.redFlags = {...old.redFlags, ...fresh.redFlags}.toList();
+    fresh.warnings = {...old.warnings, ...fresh.warnings}.toList();
   }
 
   Future<void> _save() async {

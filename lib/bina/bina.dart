@@ -609,8 +609,15 @@ class HomeStore extends ChangeNotifier {
     var changed = false;
     for (var i = 0; i < _fav.length; i++) {
       final f = byId[_fav[i].id];
-      if (f != null && f.price > 0 && (f.price != _fav[i].price ||
-          f.currency != _fav[i].currency || f.deal != _fav[i].deal)) {
+      if (f != null && f.price > 0) {
+        final old = _fav[i];
+        if (f.deal == old.deal) {
+          f.description ??= old.description;
+          f.address ??= old.address;
+          f.lat ??= old.lat;
+          f.lng ??= old.lng;
+          if (f.photos.isEmpty) f.photos = List.of(old.photos);
+        }
         _fav[i] = f;
         changed = true;
       }

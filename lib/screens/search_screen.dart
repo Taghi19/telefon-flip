@@ -92,7 +92,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final res = await SearchService.run(f, pages: pages, onProgress: (s) {
         if (mounted) setState(() => _progress = s);
       });
-      await Favorites.instance.refreshFrom(res.items);
+      await Favorites.instance.refreshFrom(res.observedItems);
       if (!mounted) return;
       setState(() => _pendingResults = ResultsScreen(result: res));
       if (TickerMode.of(context) && ModalRoute.of(context)?.isCurrent == true) _openResults();
