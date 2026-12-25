@@ -60,6 +60,17 @@ const _redWords = {
   'təmir tələb': 'Təmir tələb edir',
   'temir teleb': 'Təmir tələb edir',
   'mühərrik işləmir': 'Mühərrik işləmir',
+  'motor işləmir': 'Mühərrik işləmir',
+  'motor islemir': 'Mühərrik işləmir',
+  'muherrik islemir': 'Mühərrik işləmir',
+  'sürətlər qutusu işləmir': 'Sürətlər qutusu işləmir',
+  'suretler qutusu islemir': 'Sürətlər qutusu işləmir',
+  'airbag açılıb': 'Təhlükəsizlik yastığı açılıb',
+  'airbag acilib': 'Təhlükəsizlik yastığı açılıb',
+  'suya düşüb': 'Su basmış maşın',
+  'suya dusub': 'Su basmış maşın',
+  'двигатель не работает': 'Mühərrik işləmir',
+  'не работает двигатель': 'Mühərrik işləmir',
   'yanıb': 'Təsvirdə "yanıb"',
   'su basıb': 'Su basmış maşın',
   'sənədsiz': 'Sənədsiz',
@@ -100,9 +111,9 @@ void analyzeCar(CarListing l) {
   }
 
   final text = '${l.title} ${l.description ?? ''}'.toLowerCase()
-      .replaceAll(RegExp(r'(qəzalı|qezali|kreditdə|kreditde|vurulub|rənglənib|sənədsiz|su basıb)\s+(deyil|deyiləm|deil|yoxdur)'), ' ');
+      .replaceAll(RegExp(r'(qəzalı|qezali|kreditdə|kreditde|vurulub|rənglənib|sənədsiz|su basıb|gömrüksüz|gomruksuz)\s+(deyil|deyiləm|deil|yoxdur)'), ' ');
   _redWords.forEach((k, v) {
-    if (text.contains(k)) red.add(v);
+    if (RegExp('(^|[^a-zəöüğıçşа-яё])${RegExp.escape(k)}').hasMatch(text)) red.add(v);
   });
   _warnWords.forEach((k, v) {
     if (text.contains(k)) warn.add(v);
