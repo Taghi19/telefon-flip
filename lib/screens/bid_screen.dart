@@ -582,7 +582,7 @@ class _BidScreenState extends State<BidScreen> {
               ),
               Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
                 if (speed != null)
-                  Pill('~${speed.$1.toStringAsFixed(speed.$1 < 3 ? 1 : 0)} gündə satılır (${speed.$2})',
+                  Pill('~${speed.$1.toStringAsFixed(speed.$1 < 3 ? 1 : 0)} gün görünürdü (${speed.$2} itkin)',
                       color: speed.$1 <= 3 ? context.palette.green : (speed.$1 <= 10 ? context.palette.orange : context.palette.red),
                       icon: Icons.speed_rounded)
                 else

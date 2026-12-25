@@ -368,7 +368,10 @@ BidResult maxBid({
 // ───────────────────────── Bazar qiymətləri (keş) ─────────────────────────
 
 class MarketPrice {
-  MarketPrice({required this.median, required this.low, required this.count, required this.updated, this.ads = const []});
+  MarketPrice({required this.median, required this.low, required this.count, required this.updated,
+    this.ads = const [], this.observedIds, this.trackingComplete = false});
+  final Set<String>? observedIds;
+  final bool trackingComplete;
   final double median;
   final double low; // 25-ci faiz — "tez satılan" qiymət
   final int count;
@@ -409,6 +412,7 @@ class BidStore {
   /// Satış sürəti izləmə: model → (elan id → ilk görülmə), satılma müddətləri (gün)
   final Map<String, Map<String, int>> _seen = {};
   final Map<String, List<double>> _soldDays = {};
+  final Map<String, Map<String, double>> _missingDays = {};
 
   /// Qiymət tarixçəsi: model → [(gün, median)]
   final Map<String, List<(int, double)>> history = {};
@@ -447,6 +451,11 @@ class BidStore {
           final m = v as Map<String, dynamic>;
           _seen[k] = (m['s'] as Map<String, dynamic>).map((a, b) => MapEntry(a, (b as num).toInt()));
           _soldDays[k] = ((m['d'] as List?) ?? const []).map((e) => (e as num).toDouble()).toList();
+          _missingDays[k] = {
+            for (final e in (m['gone'] as Map? ?? const {}).entries)
+              if (e.key is String && e.value is num && (e.value as num).isFinite && (e.value as num) > 0)
+                e.key as String: (e.value as num).toDouble(),
+          };
         });
       }
     } catch (_) {}
@@ -487,19 +496,21 @@ class BidStore {
     prices[it.id] = mp;
     final now = DateTime.now().millisecondsSinceEpoch;
     final seen = _seen.putIfAbsent(it.id, () => {});
-    final cur = {for (final l in mp.ads) l.id};
-    final wasTracked = seen.isNotEmpty;
-    final gone = seen.keys.where((id) => !cur.contains(id)).toList();
-    final sold = _soldDays.putIfAbsent(it.id, () => []);
+    final cur = mp.observedIds ?? {for (final l in mp.ads) l.uid};
+    // Legacy numeric IDs do not identify a source, so never infer disappearance from them.
+    final gone = mp.trackingComplete
+        ? seen.keys.where((id) => id.contains(':') && !cur.contains(id)).toList() : <String>[];
+    final missing = _missingDays.putIfAbsent(it.id, () => {});
     for (final id in gone) {
       final days = (now - seen[id]!) / 86400000;
-      if (wasTracked && days >= .05 && days <= 60) sold.add(days);
+      if (days >= .05 && days <= 60) missing[id] = days;
       seen.remove(id);
     }
-    if (sold.length > 40) sold.removeRange(0, sold.length - 40);
     for (final id in cur) {
+      missing.remove(id);
       seen.putIfAbsent(id, () => now);
     }
+    while (missing.length > 40) { missing.remove(missing.keys.first); }
     final day = now ~/ 86400000;
     final h = history.putIfAbsent(it.id, () => []);
     if (h.isNotEmpty && h.last.$1 == day) h.removeLast();
@@ -507,9 +518,9 @@ class BidStore {
     if (h.length > 90) h.removeRange(0, h.length - 90);
   }
 
-  /// Orta satılma müddəti (gün) — ən az 3 müşahidə olmalıdır.
+  /// Elanların görünmə müddəti; yoxa çıxmaq satışın təsdiqi deyil.
   (double, int)? sellSpeed(CatalogItem it) {
-    final d = _soldDays[it.id];
+    final d = _missingDays[it.id]?.values.toList();
     if (d == null || d.length < 3) return null;
     final s = [...d]..sort();
     return (s[s.length ~/ 2], s.length);
@@ -520,7 +531,7 @@ class BidStore {
     await p.setString(
         'bid_track_v1',
         jsonEncode({
-          for (final k in _seen.keys) k: {'s': _seen[k], 'd': _soldDays[k] ?? []}
+          for (final k in _seen.keys) k: {'s': _seen[k], 'd': _soldDays[k] ?? [], 'gone': _missingDays[k] ?? {}}
         }));
     await p.setString(
         'bid_hist_v1',
@@ -559,12 +570,13 @@ class BidStore {
     // 1) iPhone-lar: Telefonlar kateqoriyasından son ~600 elan, modelə görə qruplaşdır
     try {
       final ads = <Listing>[];
+      var complete = true;
       await Future.wait([
-        TapAz.search(onlyPrivate: false, pages: 12).then(ads.addAll).catchError((_) {}),
-        Lalafo.search(pages: 8).then(ads.addAll).catchError((_) {}),
+        TapAz.search(onlyPrivate: false, pages: 12, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
+        Lalafo.search(pages: 8, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
       ]);
       for (final it in iphones) {
-        final mp = _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
+        final mp = _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList(), trackingComplete: complete);
         if (mp != null && _requestVersions[it.id] == versions[it.id]) {
           _record(it, mp);
           ok++;
@@ -708,7 +720,8 @@ bool _iphoneMatch(CatalogItem it, String title) {
   return pm != null && pm.key == it.name;
 }
 
-MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
+MarketPrice? _stats(CatalogItem it, List<Listing> rows, {bool trackingComplete = false}) {
+  final observed = {for (final l in rows) if (!it.isIphone || !isPhoneAccessory(l.title)) l.uid};
   final seen = <String>{};
     rows = rows.where((l) => l.price >= it.minPrice &&
         (!it.isIphone || !isPhoneAccessory(l.title)) && seen.add(l.uid)).toList();
@@ -734,40 +747,43 @@ MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
     count: use.length,
     updated: DateTime.now(),
     ads: use,
+    observedIds: observed,
+    trackingComplete: trackingComplete,
   );
 }
 
 Future<MarketPrice?> fetchPrice(CatalogItem it) async {
   final ads = <Listing>[];
+  var complete = true;
   if (it.isIphone) {
     await Future.wait([
-      TapAz.search(keywords: it.query, onlyPrivate: false, pages: 3).then(ads.addAll).catchError((_) {}),
-      Lalafo.keywordSearch(it.query).then(ads.addAll).catchError((_) {}),
+      TapAz.search(keywords: it.query, onlyPrivate: false, pages: 3, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
+      Lalafo.keywordSearch(it.query, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
     ]);
-    return _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
+    return _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList(), trackingComplete: complete);
   }
   await Future.wait([
-    _search(it.query, minPrice: it.minPrice).then(ads.addAll).catchError((_) {}),
-    Lalafo.keywordSearch(it.query).then(ads.addAll).catchError((_) {}),
+    _search(it.query, minPrice: it.minPrice).then(ads.addAll).catchError((_) { complete = false; }),
+    Lalafo.keywordSearch(it.query, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
   ]);
   // lalafo başlıqları uzundur (təsvir də daxil) — yalnız əvvəlini yoxla
   return _stats(
       it,
       ads
           .where((l) => _matches(it, l.title.length > 90 ? l.title.substring(0, 90) : l.title))
-          .toList());
+          .toList(), trackingComplete: complete);
 }
 
 /// Sürətli axtarış: "14 pro 256", "mba m2", "ps5" kimi yazılışları tanıyır.
 List<CatalogItem> searchCatalog(String q) {
   final s = q
       .toLowerCase()
+      .replaceAllMapped(RegExp(r'(\d{2})\s*pm\b'), (m) => '${m[1]} pro max')
       .replaceAll('promax', 'pro max')
       .replaceAll('pm', 'pro max')
       .replaceAll('mba', 'macbook air')
       .replaceAll('mbp', 'macbook pro')
-      .replaceAll('gb', '')
-      .replaceAll('tb', '');
+      .replaceAll('gb', '');
   final tokens = s.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
   if (tokens.isEmpty) return catalog.take(30).toList();
   final res = <(CatalogItem, int)>[];
