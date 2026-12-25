@@ -459,6 +459,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
   int _searchGeneration = 0;
   bool _loading = false;
   String? _error;
+  bool _retryReset = false;
   final _scroll = ScrollController();
 
   @override
@@ -466,7 +467,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
     super.initState();
     _more();
     _scroll.addListener(() {
-      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _more();
+      if (_error == null && _scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _more();
     });
   }
 
@@ -476,20 +477,23 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
     super.dispose();
   }
 
-  Future<void> _more() async {
-    if (_loading || !_hasNext) return;
+  Future<void> _more({bool reset = false}) async {
+    if (_loading || (!reset && !_hasNext)) return;
     final generation = _searchGeneration;
     setState(() {
       _loading = true;
       _error = null;
+      _retryReset = reset;
     });
     try {
-      final p = await BinaAz.search(widget.filters, cursor: _cursor);
+      final p = await BinaAz.search(BinaFilters.fromJson(widget.filters.toJson()), cursor: reset ? null : _cursor);
       if (!mounted || generation != _searchGeneration) return;
+      if (reset) { _items.clear(); _seen.clear(); }
       _total = p.total;
       _cursor = p.cursor;
-      _hasNext = p.hasNext && p.items.isNotEmpty;
-      _items.addAll(p.items.where((l) => _seen.add(l.id)));
+      final added = p.items.where((l) => _seen.add(l.id)).toList();
+      _hasNext = p.hasNext && added.isNotEmpty;
+      _items.addAll(added);
       HomeStore.instance.refreshFrom(p.items);
     } catch (e) {
       if (!mounted || generation != _searchGeneration) return;
@@ -501,15 +505,13 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
   void _resort(String s) {
     if (widget.filters.sort == s) return;
     widget.filters.sort = s;
+    _reload();
+  }
+
+  Future<void> _reload() async {
     _searchGeneration++;
     _loading = false;
-    setState(() {
-      _items.clear();
-      _seen.clear();
-      _cursor = null;
-      _hasNext = true;
-    });
-    _more();
+    await _more(reset: true);
   }
 
   Future<void> _pickSort() async {
@@ -530,13 +532,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
     final sortName = binaSorts.where((s) => s.$1 == f.sort).map((s) => s.$2).firstOrNull ?? 'Ən təzə';
     return Scaffold(
       body: RefreshIndicator(
-        onRefresh: () async {
-          _items.clear();
-          _seen.clear();
-          _cursor = null;
-          _hasNext = true;
-          await _more();
-        },
+        onRefresh: _reload,
         child: ListView.builder(
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
@@ -556,7 +552,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
               if (_error != null) {
                 return Padding(
                   padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: ErrorState(message: _error!, onRetry: _more),
+                  child: ErrorState(message: _error!, onRetry: () => _more(reset: _retryReset)),
                 );
               }
               if (_loading) {
@@ -569,6 +565,7 @@ class _BinaResultsScreenState extends State<BinaResultsScreen> {
                   message: 'Filtrləri genişləndir: başqa rayon, geniş qiymət və ya sahə aralığı.',
                 );
               }
+              if (_hasNext) return GradientButton(label: 'Daha çox göstər', icon: Icons.expand_more_rounded, onTap: _more);
               return const SizedBox(height: AppSpace.gutter);
             }
             final l = _items[i - 1];
