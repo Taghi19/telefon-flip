@@ -50,16 +50,24 @@ class Deal {
         'note': note,
       };
 
-  static Deal fromJson(Map<String, dynamic> j) => Deal(
+  static Deal fromJson(Map<String, dynamic> j) {
+    final bought = DateTime.tryParse(j['boughtAt'] as String? ?? '');
+    final sold = DateTime.tryParse(j['soldAt'] as String? ?? '');
+    if (bought == null || (j['soldAt'] != null && sold == null) ||
+        (sold != null && sold.isBefore(bought))) {
+      throw const FormatException('Invalid journal date');
+    }
+    return Deal(
         id: j['id'] as String,
         name: j['name'] as String,
         buyAzn: (j['buy'] as num).toDouble(),
         costsAzn: (j['costs'] as num?)?.toDouble() ?? 0,
         sellAzn: (j['sell'] as num?)?.toDouble(),
-        boughtAt: DateTime.tryParse(j['boughtAt'] as String? ?? ''),
-        soldAt: DateTime.tryParse(j['soldAt'] as String? ?? ''),
+        boughtAt: bought,
+        soldAt: sold,
         note: (j['note'] as String?) ?? '',
       );
+  }
 }
 
 class Journal extends ChangeNotifier {
@@ -77,7 +85,25 @@ class Journal extends ChangeNotifier {
     final s = p.getString(_key);
     if (s != null) {
       try {
-        deals.addAll(await readStoredList(p, _key, Deal.fromJson));
+        final recovered = await readStoredList(p, _key, Deal.fromJson);
+        final reserved = recovered.map((deal) => deal.id).toSet();
+        final used = <String>{};
+        for (final deal in recovered) {
+          if (used.add(deal.id)) {
+            deals.add(deal);
+            continue;
+          }
+          if (!p.containsKey('${_key}_recovery')) {
+            await p.setString('${_key}_recovery', s);
+          }
+          var suffix = 1;
+          var id = '${deal.id}_recovered_$suffix';
+          while (reserved.contains(id) || used.contains(id)) {
+            id = '${deal.id}_recovered_${++suffix}';
+          }
+          used.add(id);
+          deals.add(Deal.fromJson({...deal.toJson(), 'id': id}));
+        }
       } catch (_) {}
     }
     notifyListeners();
