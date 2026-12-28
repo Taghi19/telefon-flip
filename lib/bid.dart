@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analysis.dart' show parseModel, isPhoneAccessory;
 import 'models.dart';
+import 'storage_recovery.dart';
 import 'sources.dart' show TapAz, Lalafo;
 
 // ───────────────────────── Kataloq ─────────────────────────
@@ -423,52 +424,77 @@ class BidStore {
     if (_loaded) return;
     _loaded = true;
     final p = await SharedPreferences.getInstance();
-    try {
-      final s = p.getString('bid_prices_v1');
-      if (s != null) {
-        (jsonDecode(s) as Map<String, dynamic>).forEach((k, v) {
-          prices[k] = MarketPrice.fromJson(v as Map<String, dynamic>);
+    await recoverStoredValue(p, 'bid_prices_v1', (value, decoder) {
+      prices.addAll(decoder.map(value, (row) {
+        final data = Map<String, dynamic>.from(row as Map);
+        final ads = decoder.list(data['a'] ?? [],
+            (ad) => Listing.fromJson(ad as Map<String, dynamic>));
+        data['a'] = [for (final ad in ads) ad.toJson()];
+        final price = MarketPrice.fromJson(data);
+        if (!price.median.isFinite || price.median <= 0 ||
+            !price.low.isFinite || price.low <= 0 || price.count <= 0) {
+          throw const FormatException('Invalid stored price');
+        }
+        return price;
+      }));
+    });
+    await recoverStoredValue(p, 'bid_settings_v1', (value, decoder) {
+      settings = BidSettings.fromJson(value as Map<String, dynamic>);
+    });
+    lastRefresh = DateTime.tryParse(p.getString('bid_last') ?? '');
+    await recoverStoredValue(p, 'bid_custom_v1', (value, decoder) {
+      custom.addAll(decoder.list(value, (row) {
+        final item = CatalogItem.fromJson(row as Map<String, dynamic>);
+        if (!item.kg.isFinite || item.kg <= 0 || item.name.trim().isEmpty) {
+          throw const FormatException('Invalid stored model');
+        }
+        // Materialize lazy casts so a damaged element is isolated here.
+        item.must.toList();
+        item.not.toList();
+        return item;
+      }));
+    });
+    await recoverStoredValue(p, 'bid_track_v1', (value, decoder) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      double duration(dynamic value) {
+        final days = (value as num).toDouble();
+        if (!days.isFinite || days <= 0) throw const FormatException('Invalid duration');
+        return days;
+      }
+      decoder.map(value, (row) {
+        final m = row as Map<String, dynamic>;
+        return m;
+      }).forEach((key, row) {
+        _seen[key] = decoder.map(row['s'], (value) {
+          final time = value as int;
+          if (time < 0 || time > now) throw const FormatException('Invalid observation');
+          return time;
         });
-      }
-    } catch (_) {}
-    try {
-      final st = p.getString('bid_settings_v1');
-      if (st != null) settings = BidSettings.fromJson(jsonDecode(st) as Map<String, dynamic>);
-    } catch (_) {}
-    try {
-      lastRefresh = DateTime.tryParse(p.getString('bid_last') ?? '');
-    } catch (_) {}
-    try {
-      final c = p.getString('bid_custom_v1');
-      if (c != null) {
-        custom.addAll((jsonDecode(c) as List).map((e) => CatalogItem.fromJson(e as Map<String, dynamic>)));
-      }
-    } catch (_) {}
-    try {
-      final t = p.getString('bid_track_v1');
-      if (t != null) {
-        (jsonDecode(t) as Map<String, dynamic>).forEach((k, v) {
-          final m = v as Map<String, dynamic>;
-          _seen[k] = (m['s'] as Map<String, dynamic>).map((a, b) => MapEntry(a, (b as num).toInt()));
-          _soldDays[k] = ((m['d'] as List?) ?? const []).map((e) => (e as num).toDouble()).toList();
-          _missingDays[k] = {
-            for (final e in (m['gone'] as Map? ?? const {}).entries)
-              if (e.key is String && e.value is num && (e.value as num).isFinite && (e.value as num) > 0)
-                e.key as String: (e.value as num).toDouble(),
-          };
+        _soldDays[key] = decoder.list(row['d'] ?? [], duration);
+        _missingDays[key] = decoder.map(row['gone'] ?? <String, dynamic>{}, duration);
+      });
+    });
+    await recoverStoredValue(p, 'bid_hist_v1', (value, decoder) {
+      final today = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+      history.addAll(decoder.map(value, (rows) {
+        final points = decoder.list(rows, (row) {
+          final pair = row as List;
+          final day = pair[0] as int;
+          final price = (pair[1] as num).toDouble();
+          if (pair.length != 2 || day < 0 || day > today || !price.isFinite || price <= 0) {
+            throw const FormatException('Invalid price history');
+          }
+          return (day, price);
         });
-      }
-    } catch (_) {}
-    try {
-      final h = p.getString('bid_hist_v1');
-      if (h != null) {
-        (jsonDecode(h) as Map<String, dynamic>).forEach((k, v) {
-          history[k] = [for (final e in v as List) ((e[0] as num).toInt(), (e[1] as num).toDouble())];
-        });
-      }
-    } catch (_) {}
+        final byDay = <int, double>{};
+        for (final point in points) {
+          if (byDay.containsKey(point.$1)) decoder.damaged = true;
+          byDay[point.$1] = point.$2;
+        }
+        return [for (final day in byDay.keys.toList()..sort()) (day, byDay[day]!)];
+      }));
+    });
   }
-
   // ── Xüsusi modellər ──
   Future<void> addCustom(CatalogItem it) async {
     if (!it.kg.isFinite || it.kg <= 0) throw const FormatException('Çəki sıfırdan böyük olmalıdır.');
