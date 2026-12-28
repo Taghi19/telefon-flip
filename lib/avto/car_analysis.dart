@@ -166,7 +166,7 @@ class CarPriceHistory {
           }
         }
         rows.sort((a, b) => a[0].compareTo(b[0]));
-        _data['${entry.key}'] = rows;
+        if (rows.isNotEmpty) _data['${entry.key}'] = rows;
       }
       final prefs = await SharedPreferences.getInstance();
       if (!prefs.containsKey('${_key}_recovery')) {
@@ -192,6 +192,7 @@ class CarPriceHistory {
   }
 
   Future<void> save() async {
+    _data.removeWhere((_, rows) => rows.isEmpty);
     if (_data.length > _max) {
       final keys = _data.keys.toList()
         ..sort((a, b) => _data[a]!.last[0].compareTo(_data[b]!.last[0]));
