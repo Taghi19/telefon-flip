@@ -109,6 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final pad = MediaQuery.paddingOf(context);
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -250,10 +251,14 @@ class _BotStatusCard extends StatelessWidget {
           // Bot hər 15 dəqiqədən bir dərc edir
           final Color c;
           final String state, hint;
-          if (age == null) {
+          if (mi.error != null) {
+            c = context.palette.orange;
+            state = 'Yenilənmədi';
+            hint = '${mi.error}. ${upd == null ? 'Yenidən yoxla.' : 'Son saxlanmış məlumat göstərilir.'}';
+          } else if (age == null) {
             c = context.palette.faint;
             state = 'Məlumat yoxdur';
-            hint = mi.error == null ? 'Bot hələ heç nə dərc etməyib' : 'Məlumatı almaq mümkün olmadı. Yenidən yoxla.';
+            hint = 'Bot hələ heç nə dərc etməyib';
           } else if (age <= const Duration(minutes: 35)) {
             c = context.palette.green;
             state = 'İşləyir';

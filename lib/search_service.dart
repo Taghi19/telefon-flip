@@ -6,7 +6,9 @@ import 'models.dart';
 import 'sources.dart';
 
 class SearchResult {
-  SearchResult(this.items, this.scanned, this.errors);
+  SearchResult(this.items, this.scanned, this.errors, {List<Listing>? observedItems})
+      : observedItems = observedItems ?? items;
+  final List<Listing> observedItems;
   final List<Listing> items;
   final int scanned;
   final List<String> errors;
@@ -33,15 +35,16 @@ class SearchService {
         onlyPrivate: false,
         pages: pages,
         notOlderThan: since,
-      ).catchError((Object e) {
-        errors.add('tap.az: $e');
+        onPartial: (m) => errors.add('tap.az: $m'),
+      ).catchError((Object _) {
+        errors.add('tap.az: Elanları yükləmək mümkün olmadı');
         return <Listing>[];
       }));
     }
     if (f.sources.contains(Source.lalafo)) {
-      futures.add(Lalafo.search(pages: pages, notOlderThan: since)
-          .catchError((Object e) {
-        errors.add('lalafo: $e');
+      futures.add(Lalafo.search(pages: pages, notOlderThan: since, onPartial: (m) => errors.add('lalafo: $m'))
+          .catchError((Object _) {
+        errors.add('lalafo: Elanları yükləmək mümkün olmadı');
         return <Listing>[];
       }));
     }
@@ -87,6 +90,6 @@ class SearchService {
         .toList()
       ..sort((a, b) => (b.discount ?? 0).compareTo(a.discount ?? 0));
 
-    return SearchResult(result, all.length, errors);
+    return SearchResult(result, all.length, errors, observedItems: all);
   }
 }

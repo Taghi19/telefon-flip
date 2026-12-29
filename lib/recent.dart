@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'storage_recovery.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,7 +26,7 @@ class RecentPhones extends ChangeNotifier {
     final s = (await SharedPreferences.getInstance()).getString(_key);
     if (s != null) {
       try {
-        _items.addAll((jsonDecode(s) as List).map((e) => Listing.fromJson(e as Map<String, dynamic>)));
+        _items.addAll(await readStoredList(await SharedPreferences.getInstance(), _key, Listing.fromJson));
       } catch (_) {}
     }
     notifyListeners();
@@ -40,6 +41,14 @@ class RecentPhones extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> refresh(Listing listing) async {
+    await load();
+    final index = _items.indexWhere((item) => item.uid == listing.uid);
+    if (index < 0) return;
+    _items[index] = listing;
+    notifyListeners();
+    await _save();
+  }
   Future<void> clear() async {
     _items.clear();
     notifyListeners();
@@ -75,6 +84,20 @@ class CompareList<T> extends ChangeNotifier {
     return true;
   }
 
+  void refreshFrom(Iterable<T> fresh) {
+    if (_items.isEmpty) return;
+    final byId = {for (final item in fresh) idOf(item): item};
+    var changed = false;
+    for (var i = 0; i < _items.length; i++) {
+      final key = idOf(_items[i]);
+      if (byId.containsKey(key)) {
+        _items[i] = byId[key] as T;
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
   void remove(T x) {
     _items.removeWhere((e) => idOf(e) == idOf(x));
     notifyListeners();
@@ -87,3 +110,4 @@ class CompareList<T> extends ChangeNotifier {
 }
 
 final phoneCompare = CompareList<Listing>((l) => l.uid);
+

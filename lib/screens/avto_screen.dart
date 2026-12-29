@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../price_input.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,6 +25,7 @@ class AvtoScreen extends StatefulWidget {
 class _AvtoScreenState extends State<AvtoScreen> {
   CarFilters? _f;
   bool _busy = false;
+  Widget? _pendingResults;
   String _progress = '';
   final _yFrom = TextEditingController();
   final _yTo = TextEditingController();
@@ -70,26 +72,31 @@ class _AvtoScreenState extends State<AvtoScreen> {
   int? _int(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^\d]'), ''));
 
   Future<void> _search() async {
+    if (_busy || _f == null) return;
+    final priceError = priceRangeError(_pFrom.text, _pTo.text);
+    if (priceError != null) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(priceError))); return; }
     FocusScope.of(context).unfocus();
-    final f = _f!;
+    final f = CarFilters.fromJson(_f!.toJson());
     f
       ..yearFrom = _int(_yFrom)
       ..yearTo = _int(_yTo)
-      ..priceFrom = _int(_pFrom)
-      ..priceTo = _int(_pTo)
+      ..priceFrom = parsePriceInput(_pFrom.text)
+      ..priceTo = parsePriceInput(_pTo.text)
       ..mileageTo = _int(_km);
-    await _save(f);
     setState(() {
       _busy = true;
+      _pendingResults = null;
       _progress = 'Başlayır...';
     });
     try {
+      await _save(f);
+      if (!mounted) return;
       final res = await searchCars(f, onProgress: (p) {
         if (mounted) setState(() => _progress = p);
       });
       if (!mounted) return;
-      HapticFeedback.mediumImpact();
-      Navigator.of(context).push(fadeScaleRoute(AvtoResultsScreen(result: res, filters: f)));
+      setState(() => _pendingResults = AvtoResultsScreen(result: res, filters: f));
+      if (TickerMode.of(context) && ModalRoute.of(context)?.isCurrent == true) _openResults();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
@@ -97,6 +104,14 @@ class _AvtoScreenState extends State<AvtoScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _openResults() {
+    final page = _pendingResults;
+    if (page == null) return;
+    setState(() => _pendingResults = null);
+    HapticFeedback.mediumImpact();
+    Navigator.of(context).push(fadeScaleRoute(page));
   }
 
   void _refresh() {
@@ -175,7 +190,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
   void _editYears() =>
       showFilterSheet(context, 'Buraxılış ili', (_) => rangeFields(_yFrom, _yTo), onClosed: _refresh);
 
-  void _editPrice() => showFilterSheet(context, 'Qiymət (₼)', (_) => rangeFields(_pFrom, _pTo), onClosed: _refresh);
+  void _editPrice() => showFilterSheet(context, 'Qiymət (₼)', (_) => rangeFields(_pFrom, _pTo, price: true), onClosed: _refresh);
 
   void _editKm() => showFilterSheet(
         context,
@@ -238,6 +253,7 @@ class _AvtoScreenState extends State<AvtoScreen> {
     final on = !_busy;
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: Column(children: [
           Expanded(child: ListView(
@@ -249,6 +265,10 @@ class _AvtoScreenState extends State<AvtoScreen> {
                 subtitle: 'turbo.az elanları — qiymət və bazar ortası ilə',
               ),
               const SizedBox(height: AppSpace.lg),
+              if (_pendingResults != null) ...[
+                GradientButton(label: 'Hazır nəticələrə bax', icon: Icons.list_alt_rounded, onTap: _openResults),
+                const SizedBox(height: AppSpace.md),
+              ],
               ListenableBuilder(
                 listenable: Listenable.merge([CarStore.instance, carCompare]),
                 builder: (context, _) {
@@ -557,6 +577,9 @@ class _AvtoResultsScreenState extends State<AvtoResultsScreen> {
       items.sort((a, b) => (b.discount ?? -1).compareTo(a.discount ?? -1));
     } else if (_sort == 'price') {
       items.sort((a, b) => a.price.compareTo(b.price));
+    } else {
+      final order = {for (var i = 0; i < widget.result.sourceOrder.length; i++) widget.result.sourceOrder[i]: i};
+      items.sort((a, b) => (order[a.id] ?? order.length).compareTo(order[b.id] ?? order.length));
     }
     final sortLabel = _sorts.firstWhere((s) => s.$1 == _sort).$2;
     final top = MediaQuery.paddingOf(context).top;
@@ -572,7 +595,7 @@ class _AvtoResultsScreenState extends State<AvtoResultsScreen> {
                 subtitle: [
                   '${widget.result.scanned} elana baxıldı',
                   if (newCount > 0) '$newCount yeni',
-                  if (cheapCount > 0) '$cheapCount-i bazardan ≥10% ucuz',
+                  if (cheapCount > 0) '$cheapCount elan bazardan ≥10% ucuzdur',
                 ].join(' · '),
                 errors: widget.result.errors,
               ),
@@ -679,7 +702,12 @@ class CarCard extends StatelessWidget {
   final Widget? extra;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: CarStore.instance,
+    builder: (context, _) => _buildCard(context),
+  );
+
+  Widget _buildCard(BuildContext context) {
     final d = l.discount;
     final flags = <Widget>[
       if (l.isNew) Pill('yeni', color: context.palette.green),

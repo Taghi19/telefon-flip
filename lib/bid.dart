@@ -6,10 +6,12 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
+import 'package:html/parser.dart' as html_parser;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'analysis.dart' show parseModel;
+import 'analysis.dart' show parseModel, isPhoneAccessory;
 import 'models.dart';
+import 'storage_recovery.dart';
 import 'sources.dart' show TapAz, Lalafo;
 
 // ───────────────────────── Kataloq ─────────────────────────
@@ -246,7 +248,13 @@ class BidSettings {
       };
 
   static BidSettings fromJson(Map<String, dynamic> j) {
-    double d(String k, double def) => (j[k] as num?)?.toDouble() ?? def;
+    double d(String k, double def) {
+      final value = j[k] is num ? (j[k] as num).toDouble() : null;
+      if (value == null || !value.isFinite || value < 0 ||
+          (k == 'usdAzn' && value <= 0) ||
+          (k.endsWith('Pct') && value > 100)) return def;
+      return value;
+    }
     return BidSettings(
       profitPct: d('profitPct', 30),
       usdAzn: d('usdAzn', 1.70),
@@ -361,7 +369,10 @@ BidResult maxBid({
 // ───────────────────────── Bazar qiymətləri (keş) ─────────────────────────
 
 class MarketPrice {
-  MarketPrice({required this.median, required this.low, required this.count, required this.updated, this.ads = const []});
+  MarketPrice({required this.median, required this.low, required this.count, required this.updated,
+    this.ads = const [], this.observedIds, this.trackingComplete = false});
+  final Set<String>? observedIds;
+  final bool trackingComplete;
   final double median;
   final double low; // 25-ci faiz — "tez satılan" qiymət
   final int count;
@@ -402,6 +413,7 @@ class BidStore {
   /// Satış sürəti izləmə: model → (elan id → ilk görülmə), satılma müddətləri (gün)
   final Map<String, Map<String, int>> _seen = {};
   final Map<String, List<double>> _soldDays = {};
+  final Map<String, Map<String, double>> _missingDays = {};
 
   /// Qiymət tarixçəsi: model → [(gün, median)]
   final Map<String, List<(int, double)>> history = {};
@@ -412,45 +424,88 @@ class BidStore {
     if (_loaded) return;
     _loaded = true;
     final p = await SharedPreferences.getInstance();
-    try {
-      final s = p.getString('bid_prices_v1');
-      if (s != null) {
-        (jsonDecode(s) as Map<String, dynamic>).forEach((k, v) {
-          prices[k] = MarketPrice.fromJson(v as Map<String, dynamic>);
+    await recoverStoredValue(p, 'bid_prices_v1', (value, decoder) {
+      prices.addAll(decoder.map(value, (row) {
+        final data = Map<String, dynamic>.from(row as Map);
+        final ads = decoder.list(data['a'] ?? [],
+            (ad) => Listing.fromJson(ad as Map<String, dynamic>));
+        data['a'] = [for (final ad in ads) ad.toJson()];
+        final price = MarketPrice.fromJson(data);
+        if (!price.median.isFinite || price.median <= 0 ||
+            !price.low.isFinite || price.low <= 0 || price.count <= 0) {
+          throw const FormatException('Invalid stored price');
+        }
+        return price;
+      }));
+    });
+    await recoverStoredValue(p, 'bid_settings_v1', (value, decoder) {
+      settings = BidSettings.fromJson(value as Map<String, dynamic>);
+    });
+    lastRefresh = DateTime.tryParse(p.getString('bid_last') ?? '');
+    await recoverStoredValue(p, 'bid_custom_v1', (value, decoder) {
+      custom.addAll(decoder.list(value, (row) {
+        final item = CatalogItem.fromJson(row as Map<String, dynamic>);
+        if (!item.kg.isFinite || item.kg <= 0 || item.name.trim().isEmpty) {
+          throw const FormatException('Invalid stored model');
+        }
+        // Materialize lazy casts so a damaged element is isolated here.
+        item.must.toList();
+        item.not.toList();
+        return item;
+      }));
+    });
+    await recoverStoredValue(p, 'bid_track_v1', (value, decoder) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      double duration(dynamic value) {
+        final days = (value as num).toDouble();
+        if (!days.isFinite || days <= 0) throw const FormatException('Invalid duration');
+        return days;
+      }
+      decoder.map(value, (row) {
+        final m = row as Map<String, dynamic>;
+        return m;
+      }).forEach((key, row) {
+        _seen[key] = decoder.map(row['s'], (value) {
+          final time = value as int;
+          if (time < 0 || time > now) throw const FormatException('Invalid observation');
+          return time;
         });
-      }
-      final st = p.getString('bid_settings_v1');
-      if (st != null) settings = BidSettings.fromJson(jsonDecode(st) as Map<String, dynamic>);
-      lastRefresh = DateTime.tryParse(p.getString('bid_last') ?? '');
-      final c = p.getString('bid_custom_v1');
-      if (c != null) {
-        custom.addAll((jsonDecode(c) as List).map((e) => CatalogItem.fromJson(e as Map<String, dynamic>)));
-      }
-      final t = p.getString('bid_track_v1');
-      if (t != null) {
-        (jsonDecode(t) as Map<String, dynamic>).forEach((k, v) {
-          final m = v as Map<String, dynamic>;
-          _seen[k] = (m['s'] as Map<String, dynamic>).map((a, b) => MapEntry(a, (b as num).toInt()));
-          _soldDays[k] = ((m['d'] as List?) ?? const []).map((e) => (e as num).toDouble()).toList();
+        _soldDays[key] = decoder.list(row['d'] ?? [], duration);
+        _missingDays[key] = decoder.map(row['gone'] ?? <String, dynamic>{}, duration);
+      });
+    });
+    await recoverStoredValue(p, 'bid_hist_v1', (value, decoder) {
+      final today = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+      history.addAll(decoder.map(value, (rows) {
+        final points = decoder.list(rows, (row) {
+          final pair = row as List;
+          final day = pair[0] as int;
+          final price = (pair[1] as num).toDouble();
+          if (pair.length != 2 || day < 0 || day > today || !price.isFinite || price <= 0) {
+            throw const FormatException('Invalid price history');
+          }
+          return (day, price);
         });
-      }
-      final h = p.getString('bid_hist_v1');
-      if (h != null) {
-        (jsonDecode(h) as Map<String, dynamic>).forEach((k, v) {
-          history[k] = [for (final e in v as List) ((e[0] as num).toInt(), (e[1] as num).toDouble())];
-        });
-      }
-    } catch (_) {}
+        final byDay = <int, double>{};
+        for (final point in points) {
+          if (byDay.containsKey(point.$1)) decoder.damaged = true;
+          byDay[point.$1] = point.$2;
+        }
+        return [for (final day in byDay.keys.toList()..sort()) (day, byDay[day]!)];
+      }));
+    });
   }
-
   // ── Xüsusi modellər ──
   Future<void> addCustom(CatalogItem it) async {
+    if (!it.kg.isFinite || it.kg <= 0) throw const FormatException('Çəki sıfırdan böyük olmalıdır.');
+    _requestVersions[it.id] = ++_nextVersion;
     custom.removeWhere((e) => e.id == it.id);
     custom.add(it);
     await _saveCustom();
   }
 
   Future<void> removeCustom(CatalogItem it) async {
+    _requestVersions[it.id] = ++_nextVersion;
     custom.removeWhere((e) => e.id == it.id);
     prices.remove(it.id);
     await _saveCustom();
@@ -467,19 +522,21 @@ class BidStore {
     prices[it.id] = mp;
     final now = DateTime.now().millisecondsSinceEpoch;
     final seen = _seen.putIfAbsent(it.id, () => {});
-    final cur = {for (final l in mp.ads) l.id};
-    final wasTracked = seen.isNotEmpty;
-    final gone = seen.keys.where((id) => !cur.contains(id)).toList();
-    final sold = _soldDays.putIfAbsent(it.id, () => []);
+    final cur = mp.observedIds ?? {for (final l in mp.ads) l.uid};
+    // Legacy numeric IDs do not identify a source, so never infer disappearance from them.
+    final gone = mp.trackingComplete
+        ? seen.keys.where((id) => id.contains(':') && !cur.contains(id)).toList() : <String>[];
+    final missing = _missingDays.putIfAbsent(it.id, () => {});
     for (final id in gone) {
       final days = (now - seen[id]!) / 86400000;
-      if (wasTracked && days >= .05 && days <= 60) sold.add(days);
+      if (days >= .05 && days <= 60) missing[id] = days;
       seen.remove(id);
     }
-    if (sold.length > 40) sold.removeRange(0, sold.length - 40);
     for (final id in cur) {
+      missing.remove(id);
       seen.putIfAbsent(id, () => now);
     }
+    while (missing.length > 40) { missing.remove(missing.keys.first); }
     final day = now ~/ 86400000;
     final h = history.putIfAbsent(it.id, () => []);
     if (h.isNotEmpty && h.last.$1 == day) h.removeLast();
@@ -487,9 +544,9 @@ class BidStore {
     if (h.length > 90) h.removeRange(0, h.length - 90);
   }
 
-  /// Orta satılma müddəti (gün) — ən az 3 müşahidə olmalıdır.
+  /// Elanların görünmə müddəti; yoxa çıxmaq satışın təsdiqi deyil.
   (double, int)? sellSpeed(CatalogItem it) {
-    final d = _soldDays[it.id];
+    final d = _missingDays[it.id]?.values.toList();
     if (d == null || d.length < 3) return null;
     final s = [...d]..sort();
     return (s[s.length ~/ 2], s.length);
@@ -500,7 +557,7 @@ class BidStore {
     await p.setString(
         'bid_track_v1',
         jsonEncode({
-          for (final k in _seen.keys) k: {'s': _seen[k], 'd': _soldDays[k] ?? []}
+          for (final k in _seen.keys) k: {'s': _seen[k], 'd': _soldDays[k] ?? [], 'gone': _missingDays[k] ?? {}}
         }));
     await p.setString(
         'bid_hist_v1',
@@ -509,7 +566,11 @@ class BidStore {
         }));
   }
 
-  bool get isStale => lastRefresh == null || DateTime.now().difference(lastRefresh!) > const Duration(hours: 12);
+  bool get isStale => lastRefresh == null || lastRefresh!.isAfter(DateTime.now()) ||
+      DateTime.now().difference(lastRefresh!) > const Duration(hours: 12);
+
+  final Map<String, int> _requestVersions = {};
+  int _nextVersion = 0;
 
   Future<void> saveSettings() async {
     final p = await SharedPreferences.getInstance();
@@ -519,11 +580,15 @@ class BidStore {
   Future<void> _savePrices() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('bid_prices_v1', jsonEncode(prices.map((k, v) => MapEntry(k, v.toJson()))));
-    await p.setString('bid_last', (lastRefresh ?? DateTime.now()).toIso8601String());
+    if (lastRefresh != null) {
+      await p.setString('bid_last', lastRefresh!.toIso8601String());
+    }
   }
 
   /// Bütün kataloqu tap.az-dan yenilə (paralel 4-4). Telefonda ~1-2 dəq.
   Future<int> refreshAll({void Function(int done, int total)? onProgress}) async {
+    final versions = {for (final item in catalog) item.id: ++_nextVersion};
+    _requestVersions.addAll(versions);
     var ok = 0;
     var done = 0;
     final iphones = catalog.where((e) => e.isIphone).toList();
@@ -531,13 +596,14 @@ class BidStore {
     // 1) iPhone-lar: Telefonlar kateqoriyasından son ~600 elan, modelə görə qruplaşdır
     try {
       final ads = <Listing>[];
+      var complete = true;
       await Future.wait([
-        TapAz.search(onlyPrivate: false, pages: 12).then(ads.addAll).catchError((_) {}),
-        Lalafo.search(pages: 8).then(ads.addAll).catchError((_) {}),
+        TapAz.search(onlyPrivate: false, pages: 12, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
+        Lalafo.search(pages: 8, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
       ]);
       for (final it in iphones) {
-        final mp = _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
-        if (mp != null) {
+        final mp = _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList(), trackingComplete: complete);
+        if (mp != null && _requestVersions[it.id] == versions[it.id]) {
           _record(it, mp);
           ok++;
         }
@@ -551,7 +617,7 @@ class BidStore {
       await Future.wait(batch.map((it) async {
         try {
           final mp = await fetchPrice(it);
-          if (mp != null) {
+          if (mp != null && _requestVersions[it.id] == versions[it.id]) {
             _record(it, mp);
             ok++;
           }
@@ -560,7 +626,7 @@ class BidStore {
         onProgress?.call(done, catalog.length);
       }));
     }
-    lastRefresh = DateTime.now();
+    if (ok > 0) lastRefresh = DateTime.now();
     await _savePrices();
     await _saveTrack();
     return ok;
@@ -568,7 +634,10 @@ class BidStore {
 
   /// Tək model üçün canlı qiymət (2-3 san).
   Future<MarketPrice?> refreshOne(CatalogItem it) async {
+    final version = ++_nextVersion;
+    _requestVersions[it.id] = version;
     final mp = await fetchPrice(it);
+    if (_requestVersions[it.id] != version) return prices[it.id];
     if (mp != null) {
       _record(it, mp);
       await _savePrices();
@@ -677,11 +746,11 @@ bool _iphoneMatch(CatalogItem it, String title) {
   return pm != null && pm.key == it.name;
 }
 
-MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
+MarketPrice? _stats(CatalogItem it, List<Listing> rows, {bool trackingComplete = false}) {
+  final observed = {for (final l in rows) if (!it.isIphone || !isPhoneAccessory(l.title)) l.uid};
   final seen = <String>{};
-  String sig(Listing l) =>
-      '${l.price}|${l.title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '').padRight(24).substring(0, 24)}';
-  rows = rows.where((l) => l.price >= it.minPrice && seen.add(l.uid) && seen.add(sig(l))).toList();
+    rows = rows.where((l) => l.price >= it.minPrice &&
+        (!it.isIphone || !isPhoneAccessory(l.title)) && seen.add(l.uid)).toList();
   // Şəxsi satıcılar əsasdır; azdırsa mağazaları da qat
   var use = rows.where((l) => !l.isShop).toList();
   if (use.length < 4) use = rows;
@@ -704,40 +773,43 @@ MarketPrice? _stats(CatalogItem it, List<Listing> rows) {
     count: use.length,
     updated: DateTime.now(),
     ads: use,
+    observedIds: observed,
+    trackingComplete: trackingComplete,
   );
 }
 
 Future<MarketPrice?> fetchPrice(CatalogItem it) async {
   final ads = <Listing>[];
+  var complete = true;
   if (it.isIphone) {
     await Future.wait([
-      TapAz.search(keywords: it.query, onlyPrivate: false, pages: 3).then(ads.addAll).catchError((_) {}),
-      Lalafo.keywordSearch(it.query).then(ads.addAll).catchError((_) {}),
+      TapAz.search(keywords: it.query, onlyPrivate: false, pages: 3, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
+      Lalafo.keywordSearch(it.query, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
     ]);
-    return _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList());
+    return _stats(it, ads.where((l) => _iphoneMatch(it, l.title)).toList(), trackingComplete: complete);
   }
   await Future.wait([
-    _search(it.query, minPrice: it.minPrice).then(ads.addAll).catchError((_) {}),
-    Lalafo.keywordSearch(it.query).then(ads.addAll).catchError((_) {}),
+    _search(it.query, minPrice: it.minPrice).then(ads.addAll).catchError((_) { complete = false; }),
+    Lalafo.keywordSearch(it.query, onPartial: (_) => complete = false).then(ads.addAll).catchError((_) { complete = false; }),
   ]);
   // lalafo başlıqları uzundur (təsvir də daxil) — yalnız əvvəlini yoxla
   return _stats(
       it,
       ads
           .where((l) => _matches(it, l.title.length > 90 ? l.title.substring(0, 90) : l.title))
-          .toList());
+          .toList(), trackingComplete: complete);
 }
 
 /// Sürətli axtarış: "14 pro 256", "mba m2", "ps5" kimi yazılışları tanıyır.
 List<CatalogItem> searchCatalog(String q) {
   final s = q
       .toLowerCase()
+      .replaceAllMapped(RegExp(r'(\d{2})\s*pm\b'), (m) => '${m[1]} pro max')
       .replaceAll('promax', 'pro max')
       .replaceAll('pm', 'pro max')
       .replaceAll('mba', 'macbook air')
       .replaceAll('mbp', 'macbook pro')
-      .replaceAll('gb', '')
-      .replaceAll('tb', '');
+      .replaceAll('gb', '');
   final tokens = s.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
   if (tokens.isEmpty) return catalog.take(30).toList();
   final res = <(CatalogItem, int)>[];
@@ -768,6 +840,7 @@ List<CatalogItem> searchCatalog(String q) {
 
 /// eBay (və ya istənilən) başlıqdan kataloq modelini tap.
 CatalogItem? matchTitle(String title) {
+  if (RegExp(r'\b(case only|empty box|box only|for parts|parts only|replica|icloud locked|activation locked|not working|replacement case|controller only)\b', caseSensitive: false).hasMatch(title)) return null;
   final pm = parseModel(title);
   if (pm != null && pm.storage.isNotEmpty) {
     for (final it in catalog) {
@@ -802,10 +875,10 @@ CatalogItem? matchTitle(String title) {
 Future<String?> fetchPageTitle(String url) async {
   try {
     final r = await http.get(Uri.parse(url.trim()), headers: {'user-agent': _ua}).timeout(const Duration(seconds: 8));
-    final html = utf8.decode(r.bodyBytes, allowMalformed: true);
-    final og = RegExp(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"').firstMatch(html);
-    final t = og?.group(1) ?? RegExp(r'<title>([^<]+)</title>').firstMatch(html)?.group(1);
-    return t?.replaceAll(RegExp(r'\s*\|\s*eBay.*$'), '').replaceAll('&amp;', '&').trim();
+    if (r.statusCode != 200) return null;
+    final doc = html_parser.parse(utf8.decode(r.bodyBytes, allowMalformed: true));
+    final t = doc.querySelector('meta[property="og:title"]')?.attributes['content'] ?? doc.querySelector('title')?.text;
+    return t?.replaceAll(RegExp(r'\s*\|\s*eBay.*$'), '').trim();
   } catch (_) {
     return null;
   }

@@ -1,3 +1,4 @@
+import '../recent.dart';
 import 'package:flutter/material.dart';
 
 import '../favorites.dart';
@@ -65,7 +66,7 @@ class ResultsScreen extends StatelessWidget {
                 Text(
                   [
                     '${result.scanned} elan yoxlanıldı',
-                    if (cheap > 0) '$cheap-i bazardan ≥15% ucuz',
+                    if (cheap > 0) '$cheap elan bazardan ≥15% ucuzdur',
                   ].join(' · '),
                   style: context.type.footnote,
                 ),
@@ -74,7 +75,7 @@ class ResultsScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(top: AppSpace.sm),
                     child: ErrorState(message: e),
                   ),
-                if (items.isEmpty)
+                if (items.isEmpty && (result.errors.isEmpty || result.scanned > 0))
                   const EmptyState(
                     icon: Icons.search_off_rounded,
                     title: 'Uyğun elan tapılmadı',
@@ -99,7 +100,8 @@ class ResultsScreen extends StatelessWidget {
 
 /// Elan kartı: şəkil, model, qiymət + bazar fərqi, mənbə və vaxt, ən vacib siqnallar.
 class ListingCard extends StatelessWidget {
-  const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra, this.generic = false});
+  const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra, this.generic = false, this.featured = false});
+  final bool featured;
   final Listing l;
   final String heroPrefix;
   final Widget? extra;
@@ -108,13 +110,19 @@ class ListingCard extends StatelessWidget {
   final bool generic;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([Favorites.instance, RecentPhones.instance]),
+    builder: (context, _) => _buildCard(context),
+  );
+
+  Widget _buildCard(BuildContext context) {
     final d = l.discount;
     final flags = [
       for (final r in l.redFlags) Pill(r, color: context.palette.red),
       for (final w in l.warnings) Pill(w, color: context.palette.orange),
     ];
     return ListingTile(
+      featured: featured,
       title: l.modelKey ?? l.title,
       price: '${l.price} ₼',
       image: l.thumb,

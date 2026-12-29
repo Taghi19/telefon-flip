@@ -70,6 +70,7 @@ double _haversine(double lat1, double lng1, double lat2, double lng2) {
 
 /// Ən yaxın [count] stansiya. Bakıdan çox uzaqdırsa (>15 km) boş siyahı.
 List<MetroDistance> nearestMetro(double lat, double lng, {int count = 2}) {
+  if (count <= 0 || !lat.isFinite || !lng.isFinite || lat.abs() > 90 || lng.abs() > 180) return const [];
   final all = [
     for (final s in bakuMetro) MetroDistance(s, _haversine(lat, lng, s.lat, s.lng)),
   ]..sort((a, b) => a.meters.compareTo(b.meters));

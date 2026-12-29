@@ -32,6 +32,18 @@ const _ua =
 
 class DeepLinks {
   static StreamSubscription<Uri>? _sub;
+  static bool _gateLocked = true;
+  static final Map<String, Uri> _pending = {};
+  static final Set<String> _active = {};
+  static String _key(Source source, String id) => '${source.name}:$id';
+  static void setGateLocked(bool locked) {
+    _gateLocked = locked;
+    if (locked) return;
+    final pending = _pending.values.toList();
+    _pending.clear();
+    for (final uri in pending) { _handle(uri); }
+  }
+  static void _release(Source source, String id) => _active.remove(_key(source, id));
 
   /// Tətbiq açılanda bir dəfə çağırılır. İlk link də bu axınla gəlir.
   static void init() {
@@ -40,10 +52,11 @@ class DeepLinks {
 
   static ({Source source, String id})? parse(Uri u) {
     String? s, id;
-    if (u.scheme == 'telefonflip' && u.host == 'elan' && u.pathSegments.length >= 2) {
+    if (u.scheme == 'telefonflip' && u.host == 'elan' && u.pathSegments.length == 2) {
       s = u.pathSegments[0];
       id = u.pathSegments[1];
-    } else {
+    } else if (u.scheme == 'https' && u.host == 'taghi19.github.io' &&
+        const {'/telefon-flip/o', '/telefon-flip/o/', '/telefon-flip/o.html'}.contains(u.path)) {
       s = u.queryParameters['s'];
       id = u.queryParameters['id'];
     }
@@ -57,14 +70,23 @@ class DeepLinks {
     return (source: src, id: id);
   }
 
+  /// Push bildirişindən gələn linki açır (Android).
+  static void open(Uri u) => _handle(u);
+
   static void _handle(Uri u) {
     final p = parse(u);
     if (p == null) return;
+    final key = _key(p.source, p.id);
+    if (_active.contains(key)) return;
+    if (_gateLocked) { _pending[key] = u; return; }
+    _active.add(key);
     var tries = 0;
     void go() {
+      if (_gateLocked) { _active.remove(key); _pending[key] = u; return; }
       final nav = appNavigatorKey.currentState;
       if (nav == null) {
-        if (tries++ < 50) Future.delayed(const Duration(milliseconds: 200), go);
+        if (tries++ < 50) { Future.delayed(const Duration(milliseconds: 200), go); }
+        else { _active.remove(key); }
         return;
       }
       nav.push(fadeScaleRoute(DeepLinkScreen(source: p.source, id: p.id)));
@@ -108,8 +130,10 @@ class DeepLinks {
     final m = _nextData.firstMatch(utf8.decode(r.bodyBytes));
     if (m == null) throw Exception('tap.az səhifəsi oxunmadı');
     final state = jsonDecode(m.group(1)!)['props']?['pageProps']?['apolloState'] as Map?;
-    final ad = state?.values.firstWhere((v) => v is Map && v['__typename'] == 'Ad', orElse: () => null) as Map?;
-    if (ad == null) throw AdGoneException();
+    final ad = findTapAd(state, id);
+    if (ad == null || (ad['id'] == null && ad['legacyResourceId'] == null && ad['path'] == null)) {
+      throw AdGoneException();
+    }
 
     String? sim;
     for (final p in (ad['properties'] as List? ?? const [])) {
@@ -150,6 +174,9 @@ class DeepLinks {
     if (r.statusCode == 404 || r.statusCode == 410) throw AdGoneException();
     if (r.statusCode != 200) throw Exception('lalafo ${r.statusCode}');
     final i = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    if (i['id'] != null && '${i['id']}' != id) throw AdGoneException();
+    final pathId = RegExp(r'id-(\d+)(?:[/?#]|$)').firstMatch('${i['url'] ?? ''}')?.group(1);
+    if (pathId != null && pathId != id) throw AdGoneException();
     final imgs = <String>[];
     for (final im in (i['images'] as List? ?? const [])) {
       if (im is Map) {
@@ -165,7 +192,7 @@ class DeepLinks {
       source: Source.lalafo,
       id: id,
       title: (i['title'] ?? '').toString(),
-      price: ((i['price'] ?? 0) as num? ?? 0).round(),
+      price: num.tryParse('${i['price']}')?.round() ?? 0,
       url: path.startsWith('http') ? path : 'https://lalafo.az$path',
       isShop: i['user']?['pro'] == true,
       city: (i['city'] ?? '').toString(),
@@ -189,6 +216,12 @@ class DeepLinkScreen extends StatefulWidget {
 
 class _DeepLinkScreenState extends State<DeepLinkScreen> {
   String? _error;
+  bool _replaced = false;
+  @override
+  void dispose() {
+    if (!_replaced) DeepLinks._release(widget.source, widget.id);
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -201,11 +234,14 @@ class _DeepLinkScreenState extends State<DeepLinkScreen> {
     try {
       final l = await DeepLinks.load(widget.source, widget.id);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(fadeScaleRoute(DetailScreen(
+      final route = fadeScaleRoute(DetailScreen(
         listing: l,
         heroTag: 'dl${l.uid}',
         generic: l.modelKey == null,
-      )));
+      ));
+      _replaced = true;
+      route.popped.whenComplete(() => DeepLinks._release(widget.source, widget.id));
+      Navigator.of(context).replace(oldRoute: ModalRoute.of(context)!, newRoute: route);
     } on AdGoneException {
       if (mounted) setState(() => _error = 'Elan saytdan silinib — çox güman satılıb.');
     } catch (e) {

@@ -6,21 +6,37 @@ import '../journal.dart';
 import '../ui.dart';
 import 'detail_parts.dart';
 
-String _m(double v) => '${v < 0 ? '−' : ''}${v.abs().round()} ₼';
+String _m(double v) => '${v < 0 ? '−' : ''}${_amount(v.abs())} ₼';
+
+String _amount(double? n) => n == null ? '' : n.toStringAsFixed(2).replaceFirst(RegExp(r'\.00$'), '').replaceAll('.', ',');
 
 /// Alış əlavə et / redaktə et pəncərəsi. Bid ekranından da çağırılır.
-Future<void> openDealSheet(BuildContext context, {Deal? deal, String? name, double? buyUsd, double? costsAzn}) async {
+Future<bool> openDealSheet(BuildContext context, {Deal? deal, String? name, double? buyUsd, double? costsAzn,
+  double Function(double buyAzn)? calculateCosts, void Function(Deal)? onSaved}) async {
   final usdAzn = BidStore.instance.settings.usdAzn;
   final nameC = TextEditingController(text: deal?.name ?? name ?? '');
   var inUsd = deal == null && buyUsd != null;
-  final buyC = TextEditingController(
-      text: deal != null ? deal.buyAzn.round().toString() : (buyUsd != null ? buyUsd.round().toString() : ''));
-  final costC = TextEditingController(
-      text: deal != null ? deal.costsAzn.round().toString() : (costsAzn != null ? costsAzn.round().toString() : ''));
-  final sellC = TextEditingController(text: deal?.sellAzn?.round().toString() ?? '');
+  final initialBuy = deal?.buyAzn ?? buyUsd;
+  final initialCost = deal?.costsAzn ?? costsAzn;
+  final buyC = TextEditingController(text: _amount(initialBuy));
+  final costC = TextEditingController(text: _amount(initialCost));
+  var automaticCost = initialCost ?? 0.0;
+  void updateCosts() {
+    if (calculateCosts == null) return;
+    final input = double.tryParse(buyC.text.trim().replaceAll(',', '.'));
+    final current = double.tryParse(costC.text.trim().replaceAll(',', '.'));
+    if (input == null || !input.isFinite || input <= 0 || current == null) return;
+    final next = calculateCosts(input * (inUsd ? usdAzn : 1));
+    if (!next.isFinite) return;
+    costC.text = _amount(current - automaticCost + next);
+    automaticCost = next;
+  }
+  final sellC = TextEditingController(text: _amount(deal?.sellAzn));
+  String? error;
+  bool saving = false;
   final noteC = TextEditingController(text: deal?.note ?? '');
 
-  await showModalBottomSheet<void>(
+  return await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -41,14 +57,15 @@ Future<void> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
                 Expanded(
                   child: TextField(
                     controller: buyC,
+                      onChanged: (_) => updateCosts(),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(labelText: 'Alış qiyməti', suffixText: inUsd ? '\$' : '₼'),
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
-                GlowChip(label: '\$', selected: inUsd, onTap: () => setS(() => inUsd = true)),
+                  GlowChip(label: '\$', selected: inUsd, onTap: () => setS(() { inUsd = true; updateCosts(); })),
                 const SizedBox(width: AppSpace.compact),
-                GlowChip(label: '₼', selected: !inUsd, onTap: () => setS(() => inUsd = false)),
+                  GlowChip(label: '₼', selected: !inUsd, onTap: () => setS(() { inUsd = false; updateCosts(); })),
               ]),
               const SizedBox(height: AppSpace.control),
               TextField(
@@ -66,28 +83,51 @@ Future<void> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
               const SizedBox(height: AppSpace.control),
               TextField(controller: noteC, decoration: const InputDecoration(labelText: 'Qeyd')),
               const SizedBox(height: AppSpace.inset),
+              if (error != null) Text(error!, style: TextStyle(color: context.palette.red)),
               GradientButton(
                 label: 'Yadda saxla',
                 icon: Icons.check_rounded,
                 height: AppSize.action,
-                onTap: () {
-                  double n(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
-                  if (nameC.text.trim().isEmpty || n(buyC) <= 0) return;
-                  final buy = inUsd ? n(buyC) * usdAzn : n(buyC);
-                  final sell = sellC.text.trim().isEmpty ? null : n(sellC);
+                onTap: () async {
+                  if (saving) return;
+                  double? amount(TextEditingController c, double? original) {
+                    final raw = c.text.trim();
+                    if (original != null && raw == _amount(original) && original >= 0) return original;
+                    if (!RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(raw)) return null;
+                    final v = double.tryParse(raw.replaceAll(',', '.'));
+                    return v != null && v.isFinite ? v : null;
+                  }
+                  final input = amount(buyC, initialBuy);
+                  final buy = (input ?? 0) * (inUsd ? usdAzn : 1);
+                  final cost = costC.text.trim().isEmpty ? 0.0 : amount(costC, initialCost);
+                  final sell = amount(sellC, deal?.sellAzn);
+                  if (nameC.text.trim().isEmpty || !buy.isFinite || buy <= 0 || cost == null ||
+                      (sellC.text.trim().isNotEmpty && sell == null)) {
+                    setS(() => error = 'Adı və məbləğləri yoxla. Alış sıfırdan böyük olmalıdır. Nümunə 120,50');
+                    return;
+                  }
+                    final adjustedCost = calculateCosts == null ? cost :
+                        cost - automaticCost + calculateCosts(buy);
+                    if (!adjustedCost.isFinite || adjustedCost < 0) {
+                      setS(() => error = 'Əlavə xərcləri yoxla.');
+                      return;
+                    }
+                    saving = true;
                   final d = deal ??
                       Deal(id: DateTime.now().microsecondsSinceEpoch.toString(), name: '', buyAzn: 0);
                   d
                     ..name = nameC.text.trim()
                     ..buyAzn = buy
-                    ..costsAzn = n(costC)
+                      ..costsAzn = adjustedCost
                     ..note = noteC.text.trim();
                   if (sell != null && d.sellAzn == null) d.soldAt = DateTime.now();
                   if (sell == null) d.soldAt = null;
                   d.sellAzn = sell;
-                  Journal.instance.upsert(d);
+                  await Journal.instance.upsert(d);
+                    onSaved?.call(d);
+                  if (!ctx.mounted) return;
                   HapticFeedback.mediumImpact();
-                  Navigator.of(ctx).pop();
+                  Navigator.of(ctx).pop(true);
                 },
               ),
             ]),
@@ -95,7 +135,7 @@ Future<void> openDealSheet(BuildContext context, {Deal? deal, String? name, doub
         ),
       ),
     ),
-  );
+  ) ?? false;
 }
 
 class JournalScreen extends StatefulWidget {

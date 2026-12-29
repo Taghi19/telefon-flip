@@ -1,5 +1,5 @@
+import '../price_input.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../models.dart';
 import '../product_search.dart';
@@ -10,7 +10,8 @@ import 'results_screen.dart' show ListingCard;
 /// "Axtar" tabı: istənilən məhsulu tap.az və lalafo-da axtarır,
 /// bütün elanları göstərir və ortaq qiyməti hesablayır.
 class ProductScreen extends StatefulWidget {
-  const ProductScreen({super.key});
+  const ProductScreen({super.key, this.initialQuery = ''});
+  final String initialQuery;
 
   @override
   State<ProductScreen> createState() => _ProductScreenState();
@@ -28,6 +29,7 @@ const _sortNames = {
 class _ProductScreenState extends State<ProductScreen> {
   final _ctl = TextEditingController();
   bool _busy = false;
+  bool _loadedTap = false, _loadedLal = false;
   String? _query;
   List<Listing> _raw = [];
   List<String> _errors = [];
@@ -47,6 +49,12 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   void initState() {
     super.initState();
+    _ctl.text = widget.initialQuery;
+    if (widget.initialQuery.trim().length >= 2) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search(widget.initialQuery);
+      });
+    }
     ProductSearch.recent().then((r) {
       if (mounted) setState(() => _recent = r);
     });
@@ -68,6 +76,8 @@ class _ProductScreenState extends State<ProductScreen> {
       _query = query;
       _errors = [];
     });
+    _loadedTap = _tap;
+    _loadedLal = _lal;
     final res = await ProductSearch.fetch(query, tap: _tap, lal: _lal);
     final recent = await ProductSearch.addRecent(query);
     if (!mounted) return;
@@ -92,9 +102,12 @@ class _ProductScreenState extends State<ProductScreen> {
       return true;
     }).toList();
     // Statistika qiymət süzgəcindən əvvəl: ortaq qiymət bütün bazara görədir
-    final stats = PriceStats.of(list);
+    bool comparable(Listing l) => ProductSearch.titleMatches(l, toks) &&
+        !ProductSearch.isAccessory(l, toks) && !l.warnings.contains(warnCopy);
+    final stats = PriceStats.of(list.where(comparable).toList());
     for (final l in list) {
-      l.median = stats?.median;
+      l.median = stats != null && comparable(l) && l.price >= stats.min && l.price <= stats.max
+          ? stats.median : null;
     }
     list = list.where((l) => (_min == null || l.price >= _min!) && (_max == null || l.price <= _max!)).toList();
     switch (_sort) {
@@ -114,7 +127,19 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   void _toggle(VoidCallback f) {
+    final oldTap = _tap;
+    final oldLal = _lal;
     f();
+    if (!_tap && !_lal) {
+      _tap = oldTap;
+      _lal = oldLal;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ən azı bir sayt seç.')));
+      return;
+    }
+    if (_query != null && ((_tap && !_loadedTap) || (_lal && !_loadedLal))) {
+      _search(_query);
+      return;
+    }
     _apply();
   }
 
@@ -147,15 +172,15 @@ class _ProductScreenState extends State<ProductScreen> {
   void _priceSheet() {
     final minC = TextEditingController(text: _min?.toString() ?? '');
     final maxC = TextEditingController(text: _max?.toString() ?? '');
+    String? priceError;
     _sheet(
       'Qiymət aralığı',
-      (ctx, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      (ctx, setSheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
             child: TextField(
               controller: minC,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(hintText: 'Min ₼'),
             ),
           ),
@@ -164,11 +189,14 @@ class _ProductScreenState extends State<ProductScreen> {
             child: TextField(
               controller: maxC,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(hintText: 'Max ₼'),
             ),
           ),
         ]),
+        if (priceError != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Semantics(liveRegion: true, child: Text(priceError!)),
+        ],
         const SizedBox(height: AppSpace.lg),
         Row(children: [
           Expanded(
@@ -188,10 +216,15 @@ class _ProductScreenState extends State<ProductScreen> {
               label: 'Tətbiq et',
               icon: Icons.check_rounded,
               onTap: () {
+                final error = priceRangeError(minC.text, maxC.text);
+                if (error != null) {
+                  setSheet(() => priceError = error);
+                  return;
+                }
                 Navigator.pop(ctx);
                 _toggle(() {
-                  _min = int.tryParse(minC.text);
-                  _max = int.tryParse(maxC.text);
+                  _min = parsePriceInput(minC.text);
+                  _max = parsePriceInput(maxC.text);
                 });
               },
             ),
@@ -227,6 +260,7 @@ class _ProductScreenState extends State<ProductScreen> {
     final hasResults = _query != null && !_busy;
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -255,7 +289,7 @@ class _ProductScreenState extends State<ProductScreen> {
                   ],
                   SectionHeader('${_items.length} elan', trailing: SortControl(
                     label: _sortNames[_sort]!, onTap: _sortSheet)),
-                  if (_items.isEmpty) EmptyState(
+                  if (_items.isEmpty && (_errors.isEmpty || _raw.isNotEmpty)) EmptyState(
                     icon: Icons.search_off_rounded,
                     title: 'Elan tapılmadı',
                     message: _raw.isEmpty ? 'Başqa söz yoxla'
@@ -424,11 +458,9 @@ class _Histogram extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: AppSpace.compact),
-      Row(children: [
+      Wrap(alignment: WrapAlignment.spaceBetween, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
         Text('${stats.histFrom.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
-        const Spacer(),
         Text('qiymət paylanması', style: context.type.caption.copyWith(color: context.palette.faint)),
-        const Spacer(),
         Text('${stats.histTo.round()} ₼', style: context.type.caption.copyWith(fontFeatures: AppText.tab)),
       ]),
     ]);

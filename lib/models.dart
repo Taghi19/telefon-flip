@@ -45,7 +45,7 @@ class Listing {
   List<String> warnings = [];
 
   double? get discount =>
-      (median == null || median == 0) ? null : 1 - price / median!;
+      (median == null || median == 0) ? null : (median! - price) / median!;
 
   String get uid => '${source.name}:$id';
 

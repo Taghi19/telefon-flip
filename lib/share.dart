@@ -31,9 +31,11 @@ Future<void> showShareSheet(
 
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: context.palette.bg2,
     builder: (sheet) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.lg, AppSpace.gutter, AppSpace.xs),
           child: Text(title, maxLines: 2, style: const TextStyle(fontSize: AppFont.headline, fontWeight: FontWeight.w800)),
@@ -57,7 +59,7 @@ Future<void> showShareSheet(
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı')));
         }),
         const SizedBox(height: AppSpace.sm),
-      ]),
+      ])),
     ),
   );
 }

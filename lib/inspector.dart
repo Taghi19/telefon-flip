@@ -112,7 +112,7 @@ class Evidence {
   Rect? get rect {
     final b = bbox;
     if (b == null || b.length != 4) return null;
-    if (b.any((v) => v < 0 || v > 1) || b[2] <= 0 || b[3] <= 0) return null;
+    if (b[0] >= 1 || b[1] >= 1 || b.any((v) => !v.isFinite || v < 0 || v > 1) || b[2] <= 0 || b[3] <= 0) return null;
     final w = b[2] > 1 - b[0] ? 1 - b[0] : b[2];
     final h = b[3] > 1 - b[1] ? 1 - b[1] : b[3];
     return Rect.fromLTWH(b[0], b[1], w, h);
@@ -134,7 +134,7 @@ class Evidence {
       bbox = raw.map((e) => (e as num).toDouble()).toList();
     }
     return Evidence(
-      image: img is num ? img.toInt() : -1,
+      image: img is num && img.isFinite && img == img.truncate() ? img.toInt() : -1,
       bbox: bbox,
       sign: '${j['sign'] ?? ''}'.trim(),
       weight: weightFromKey(j['weight'] as String?),
@@ -205,6 +205,7 @@ class Inspection {
   RiskLevel get overallRisk {
     if (hasUnknownPart) return RiskLevel.high;
     final visible = components.where((c) => c.status != PartStatus.notVisible).toList();
+    if (visible.any((c) => c.risk == RiskLevel.high)) return RiskLevel.high;
     // Ekran görünmürsə və skrinşot yoxdursa "aşağı risk" demirik
     if (part(PartKind.display).status == PartStatus.notVisible && !historyFound) return RiskLevel.unknown;
     if (visible.isEmpty) return RiskLevel.unknown;
@@ -250,7 +251,10 @@ class Inspection {
         for (final e in (c['evidence'] as List? ?? const []))
           if (Evidence.fromJson(e) case final x? when x.image >= 0 && x.image < imageCount) x,
       ];
-      byPart[p] = PartReport(part: p, status: statusFromKey(c['status'] as String?), evidence: ev);
+      final next = PartReport(part: p, status: statusFromKey(c['status'] as String?), evidence: ev);
+      final prev = byPart[p];
+      if (prev == null || next.risk.index > prev.risk.index ||
+          (next.risk == prev.risk && next.points > prev.points)) byPart[p] = next;
     }
     final h = j['parts_history_screenshot'];
     final entries = <HistoryEntry>[];
@@ -325,14 +329,15 @@ class PartsInspector {
           {'role': 'user', 'content': content}
         ],
       }),
-    );
+    ).timeout(const Duration(seconds: 45)).timeout(const Duration(seconds: 45));
     final body = utf8.decode(r.bodyBytes);
     if (r.statusCode != 200) {
       if (body.contains('credit balance')) {
         throw Exception('Anthropic balansı bitib. console.anthropic.com → Billing → Buy credits.');
       }
       if (r.statusCode == 401) throw Exception('API açarı səhvdir. Ayarlarda yenisini yaz.');
-      throw Exception('AI xətası ${r.statusCode}: ${body.length > 300 ? body.substring(0, 300) : body}');
+      if (r.statusCode == 429) throw Exception('Çox sorğu göndərilib. Bir az sonra yenidən yoxla.');
+      throw Exception('AI xidməti cavab vermədi. Sonra yenidən yoxla.');
     }
     final j = jsonDecode(body) as Map<String, dynamic>;
     final toolUse = (j['content'] as List).firstWhere(

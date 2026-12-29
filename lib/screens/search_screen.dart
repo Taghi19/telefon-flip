@@ -1,3 +1,4 @@
+import '../price_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,6 +23,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   SearchFilters? _f;
   bool _busy = false;
+  Widget? _pendingResults;
   String _progress = '';
   final _minCtl = TextEditingController();
   final _maxCtl = TextEditingController();
@@ -36,7 +38,7 @@ class _SearchScreenState extends State<SearchScreen> {
     'Air': 'Air',
     'mini': 'mini',
   };
-  static const _storages = ['128GB', '256GB', '512GB', '1TB'];
+  static const _storages = ['128GB', '256GB', '512GB', '1TB', '2TB'];
   static const _ages = {6: '6 saat', 24: '1 gün', 48: '2 gün', 168: '1 həftə', 0: 'Hamısı'};
 
   @override
@@ -62,10 +64,13 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _search() async {
+    if (_busy || _f == null) return;
+    final priceError = priceRangeError(_minCtl.text, _maxCtl.text);
+    if (priceError != null) { _snack(priceError); return; }
     FocusScope.of(context).unfocus();
     final f = _f!;
-    f.minPrice = int.tryParse(_minCtl.text.trim());
-    f.maxPrice = int.tryParse(_maxCtl.text.trim());
+    f.minPrice = parsePriceInput(_minCtl.text);
+    f.maxPrice = parsePriceInput(_maxCtl.text);
     f.keywords = _kwCtl.text;
     if (f.sources.isEmpty) {
       _snack('Ən az bir sayt seç');
@@ -75,24 +80,34 @@ class _SearchScreenState extends State<SearchScreen> {
       _snack('Ən az bir model və növ seç');
       return;
     }
-    await AppSettings.saveFilters(f);
     setState(() {
       _busy = true;
+      _pendingResults = null;
       _progress = 'Başlayır...';
     });
     try {
+      await AppSettings.saveFilters(f);
+      if (!mounted) return;
       final pages = await AppSettings.pages();
       final res = await SearchService.run(f, pages: pages, onProgress: (s) {
         if (mounted) setState(() => _progress = s);
       });
-      await Favorites.instance.refreshFrom(res.items);
+      await Favorites.instance.refreshFrom(res.observedItems);
       if (!mounted) return;
-      await Navigator.of(context).push(fadeScaleRoute(ResultsScreen(result: res)));
+      setState(() => _pendingResults = ResultsScreen(result: res));
+      if (TickerMode.of(context) && ModalRoute.of(context)?.isCurrent == true) _openResults();
     } catch (e) {
-      _snack('Xəta: ${'$e'.replaceFirst('Exception: ', '')}');
+      if (mounted) _snack('Xəta: ${'$e'.replaceFirst('Exception: ', '')}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _openResults() {
+    final page = _pendingResults;
+    if (page == null) return;
+    setState(() => _pendingResults = null);
+    Navigator.of(context).push(fadeScaleRoute(page));
   }
 
   void _snack(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
@@ -200,7 +215,6 @@ class _SearchScreenState extends State<SearchScreen> {
               controller: _minCtl,
               autofocus: true,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(labelText: 'min'),
             ),
           ),
@@ -209,7 +223,6 @@ class _SearchScreenState extends State<SearchScreen> {
             child: TextField(
               controller: _maxCtl,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(labelText: 'maks'),
             ),
           ),
@@ -306,6 +319,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     return Scaffold(
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         child: Column(children: [
           Expanded(child: ListView(
@@ -317,6 +331,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 subtitle: 'tap.az və lalafo-da bazardan ucuz iPhone-lar',
               ),
               const SizedBox(height: AppSpace.lg),
+              if (_pendingResults != null) ...[
+                GradientButton(label: 'Hazır nəticələrə bax', icon: Icons.list_alt_rounded, onTap: _openResults),
+                const SizedBox(height: AppSpace.md),
+              ],
               ListenableBuilder(
                 listenable: Listenable.merge([Favorites.instance, RecentPhones.instance, phoneCompare]),
                 builder: (context, _) => Row(children: [

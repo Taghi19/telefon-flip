@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import '../storage_recovery.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -169,7 +170,7 @@ class HomeListing {
 
   String get url => '$_base$path';
 
-  bool get hasCoords => lat != null && lng != null;
+  bool get hasCoords => lat != null && lng != null && lat!.abs() <= 90 && lng!.abs() <= 180;
 
   /// Google Maps linki: koordinat varsa dəqiq nöqtə, yoxsa ünvanla axtarış.
   String get mapsUrl {
@@ -192,7 +193,7 @@ class HomeListing {
   String get subtitle => [location, if (city.isNotEmpty && city != 'Bakı') city].where((e) => e.isNotEmpty).join(', ');
 
   /// 1 m² qiyməti (yalnız satışda mənalıdır)
-  int? get perM2 => (deal == Deal.sale && area != null && area! > 0 && areaUnits.contains('m'))
+  int? get perM2 => (deal == Deal.sale && area != null && area! > 0 && const {'m²', 'm2', 'm^2'}.contains(areaUnits.trim().toLowerCase()))
       ? (price / area!).round()
       : null;
 
@@ -351,16 +352,24 @@ query SearchItems($first: Int, $filter: ItemFilter, $sort: ItemConnectionSort!, 
     if (conn == null) {
       throw Exception('bina.az: ${errs != null && errs.isNotEmpty ? (errs.first as Map)['message'] : 'boş cavab'}');
     }
-    final items = <HomeListing>[
-      for (final e in (conn['edges'] as List? ?? const []))
-        if (e is Map && e['node'] is Map) HomeListing.fromNode(Map<String, dynamic>.from(e['node'] as Map)),
-    ];
+    final items = <HomeListing>[];
+    for (final e in (conn['edges'] as List? ?? const [])) {
+      try {
+        if (e is! Map || e['node'] is! Map) continue;
+        final item = HomeListing.fromNode(Map<String, dynamic>.from(e['node'] as Map));
+        if (!RegExp(r'^\d+$').hasMatch(item.id) || item.price <= 0) continue;
+        items.add(item);
+      } catch (_) {
+        continue;
+      }
+    }
     final pi = conn['pageInfo'] as Map? ?? const {};
     return BinaPage(
       items,
       (conn['totalCount'] as num?)?.toInt() ?? items.length,
       pi['endCursor'] as String?,
-      pi['hasNextPage'] == true,
+      pi['hasNextPage'] == true && pi['endCursor'] is String &&
+          (pi['endCursor'] as String).isNotEmpty && pi['endCursor'] != cursor,
     );
   }
 
@@ -404,7 +413,10 @@ query SearchItems($first: Int, $filter: ItemFilter, $sort: ItemConnectionSort!, 
         ];
         final price = it['price'] as Map?;
         final total = (price?['total'] as num?)?.round();
-        if (total != null && total > 0) l.price = total;
+        if (total != null && total > 0) {
+          l.price = total;
+          if (price?['currency'] is String) l.currency = price!['currency'] as String;
+        }
         await _loadCoords(l);
         return;
       } catch (e) {
@@ -512,6 +524,8 @@ class HomeStore extends ChangeNotifier {
 
   final List<HomeListing> _fav = [];
   final Map<String, int> _savedPrice = {};
+  final Map<String, String> _savedCurrency = {};
+  final Map<String, String> _savedDeal = {};
   final List<HomeListing> _recent = [];
   bool _loaded = false;
 
@@ -519,7 +533,8 @@ class HomeStore extends ChangeNotifier {
   List<HomeListing> get recent => List.unmodifiable(_recent);
   int? dropOf(HomeListing l) {
     final s = _savedPrice[l.id];
-    return s != null && l.price < s ? s - l.price : null;
+    return s != null && l.price > 0 && l.price < s &&
+        _savedCurrency[l.id] == l.currency && _savedDeal[l.id] == l.deal.name ? s - l.price : null;
   }
 
   Future<void> load() async {
@@ -529,16 +544,22 @@ class HomeStore extends ChangeNotifier {
     try {
       final f = p.getString(_favKey);
       if (f != null) {
-        for (final e in jsonDecode(f) as List) {
-          final m = e as Map<String, dynamic>;
+        for (final e in await readStoredList(p, _favKey, (m) {
+            HomeListing.fromJson(m['l'] as Map<String, dynamic>);
+            if (m['p'] != null && m['p'] is! num) throw const FormatException();
+            return m;
+          })) {
+          final m = e;
           final l = HomeListing.fromJson(m['l'] as Map<String, dynamic>);
           _fav.add(l);
           _savedPrice[l.id] = (m['p'] as num?)?.toInt() ?? l.price;
+          _savedCurrency[l.id] = '${m['savedCurrency'] ?? l.currency}';
+          _savedDeal[l.id] = '${m['savedDeal'] ?? l.deal.name}';
         }
       }
       final r = p.getString(_recentKey);
       if (r != null) {
-        _recent.addAll((jsonDecode(r) as List).map((e) => HomeListing.fromJson(e as Map<String, dynamic>)));
+        _recent.addAll(await readStoredList(p, _recentKey, HomeListing.fromJson));
       }
     } catch (_) {}
     notifyListeners();
@@ -553,9 +574,13 @@ class HomeStore extends ChangeNotifier {
     if (nowSaved) {
       _fav.insert(0, l);
       _savedPrice[l.id] = l.price;
+      _savedCurrency[l.id] = l.currency;
+      _savedDeal[l.id] = l.deal.name;
     } else {
       _fav.removeAt(i);
       _savedPrice.remove(l.id);
+      _savedCurrency.remove(l.id);
+      _savedDeal.remove(l.id);
     }
     notifyListeners();
     await _save();
@@ -584,7 +609,15 @@ class HomeStore extends ChangeNotifier {
     var changed = false;
     for (var i = 0; i < _fav.length; i++) {
       final f = byId[_fav[i].id];
-      if (f != null && f.price != _fav[i].price) {
+      if (f != null && f.price > 0) {
+        final old = _fav[i];
+        if (f.deal == old.deal) {
+          f.description ??= old.description;
+          f.address ??= old.address;
+          f.lat ??= old.lat;
+          f.lng ??= old.lng;
+          if (f.photos.isEmpty) f.photos = List.of(old.photos);
+        }
         _fav[i] = f;
         changed = true;
       }
@@ -598,7 +631,11 @@ class HomeStore extends ChangeNotifier {
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setString(
-        _favKey, jsonEncode([for (final l in _fav) {'l': l.toJson(), 'p': _savedPrice[l.id] ?? l.price}]));
+        _favKey, jsonEncode([for (final l in _fav) {
+          'l': l.toJson(), 'p': _savedPrice[l.id] ?? l.price,
+          'savedCurrency': _savedCurrency[l.id] ?? l.currency,
+          'savedDeal': _savedDeal[l.id] ?? l.deal.name,
+        }]));
     await p.setString(_recentKey, jsonEncode(_recent.map((e) => e.toJson()).toList()));
   }
 }

@@ -9,6 +9,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ui.dart';
+import 'deep_link.dart';
 
 class AppLock {
   static const _key = 'app_lock_v1';
@@ -61,6 +62,21 @@ class LockGate extends StatefulWidget {
 class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   bool? _locked; // null = hələ yoxlanmayıb
   bool _authing = false;
+  final Set<ModalRoute<dynamic>> _guardedRoutes = {};
+  final _backGuard = _LockPopEntry();
+
+  void _guardRoutes() {
+    if (!mounted) return;
+    void visit(Element element) {
+      final route = element is StatefulElement ? ModalRoute.of(element) : null;
+      if (route != null && _guardedRoutes.add(route)) {
+        route.registerPopEntry(_backGuard);
+      }
+      element.visitChildren(visit);
+    }
+    (context as Element).visitChildren(visit);
+    _backGuard.canPopNotifier.value = _locked == false;
+  }
   DateTime? _pausedAt;
   String _method = 'Face ID';
 
@@ -68,12 +84,16 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    DeepLinks.setGateLocked(true);
     _init();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final route in _guardedRoutes) {
+      route.unregisterPopEntry(_backGuard);
+    }
     super.dispose();
   }
 
@@ -82,26 +102,35 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     if (on) _method = await AppLock.methodName();
     if (!mounted) return;
     setState(() => _locked = on);
+    DeepLinks.setGateLocked(on);
     if (on) _unlock();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      DeepLinks.setGateLocked(true);
       _pausedAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       final away = _pausedAt;
       _pausedAt = null;
       if (away != null && DateTime.now().difference(away) > AppLock.relockAfter && _locked == false) {
+        DeepLinks.setGateLocked(true);
         AppLock.enabled().then((on) {
           if (on && mounted) {
             setState(() => _locked = true);
             _unlock();
           }
+          if (!on && mounted) DeepLinks.setGateLocked(false);
         });
+      } else if (_locked == false) {
+        DeepLinks.setGateLocked(false);
       }
     }
   }
+
+  @override
+  Future<bool> didPopRoute() async => _locked != false;
 
   Future<void> _unlock() async {
     if (_authing) return;
@@ -112,13 +141,19 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       _authing = false;
       if (ok) _locked = false;
     });
+    if (ok) DeepLinks.setGateLocked(false);
   }
 
   @override
   Widget build(BuildContext context) {
     final locked = _locked;
-    return Stack(children: [
-      widget.child,
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _guardRoutes());
+    return Stack(fit: StackFit.expand, children: [
+      ExcludeSemantics(
+        excluding: locked != false,
+        child: ExcludeFocus(excluding: locked != false, child: widget.child),
+      ),
       if (locked != false)
         Positioned.fill(
           child: Listener(
@@ -153,4 +188,13 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
         ),
     ]);
   }
+}
+
+class _LockPopEntry implements PopEntry<Object?> {
+  @override
+  final ValueNotifier<bool> canPopNotifier = ValueNotifier(false);
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {}
+  @override
+  void onPopInvoked(bool didPop) {}
 }
