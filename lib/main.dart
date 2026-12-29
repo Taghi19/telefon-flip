@@ -9,14 +9,9 @@ import 'favorites.dart';
 import 'market_intel.dart';
 import 'push.dart';
 import 'recent.dart';
-import 'screens/avto_screen.dart';
-import 'screens/bid_screen.dart';
-import 'screens/bina_screen.dart';
-import 'screens/journal_screen.dart';
-import 'screens/product_screen.dart';
-import 'screens/search_screen.dart';
-import 'screens/settings_screen.dart';
 import 'ui.dart';
+import 'screens/discovery_screen.dart';
+import 'screens/collection_hubs.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +27,8 @@ Future<void> main() async {
 }
 
 class TelefonFlipApp extends StatelessWidget {
-  const TelefonFlipApp({super.key});
+  const TelefonFlipApp({super.key, this.discoveryLoader});
+  final DiscoveryLoader? discoveryLoader;
 
   @override
   Widget build(BuildContext context) {
@@ -56,14 +52,15 @@ class TelefonFlipApp extends StatelessWidget {
                 child: LockGate(child: child ?? const SizedBox())),
           );
         },
-        home: const HomeShell(),
+        home: HomeShell(discoveryLoader: discoveryLoader),
       ),
     );
   }
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.discoveryLoader});
+  final DiscoveryLoader? discoveryLoader;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -72,30 +69,21 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  static const _pages = [
-    SearchScreen(),
-    ProductScreen(),
-    AvtoScreen(),
-    BinaScreen(),
-    BidScreen(),
-    JournalScreen(),
-    SettingsScreen(),
+  late final List<Widget> _pages = [
+    DiscoveryScreen(loader: widget.discoveryLoader, onFollowing: () => setState(() => _tab = 1)),
+    const FollowingScreen(),
+    const ProfileScreen(),
   ];
 
   static const _tabs = [
-    (Icons.phone_iphone_rounded, 'Telefon'),
-    (Icons.search_rounded, 'Axtar'),
-    (Icons.directions_car_outlined, 'Avto'),
-    (Icons.apartment_rounded, 'Bina'),
-    (Icons.gavel_rounded, 'Bid'),
-    (Icons.receipt_long_outlined, 'Jurnal'),
-    (Icons.settings_outlined, 'Ayarlar'),
+    (Icons.explore_outlined, 'Kəşf et'),
+    (Icons.bookmark_border_rounded, 'İzlədiklərim'),
+    (Icons.person_outline_rounded, 'Mənim'),
   ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true,
+      extendBody: false,
       body: IndexedStack(
         index: _tab,
         children: [
@@ -114,7 +102,7 @@ class _HomeShellState extends State<HomeShell> {
         child: SafeArea(
           top: false,
           child: LayoutBuilder(builder: (context, constraints) {
-            final compact = constraints.maxWidth < 365 || context.largeType;
+            const compact = false;
             final minWidth = constraints.maxWidth / _tabs.length;
             final children = [
               for (var i = 0; i < _tabs.length; i++)

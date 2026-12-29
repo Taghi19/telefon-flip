@@ -10,7 +10,8 @@ import 'results_screen.dart' show ListingCard;
 /// "Axtar" tabı: istənilən məhsulu tap.az və lalafo-da axtarır,
 /// bütün elanları göstərir və ortaq qiyməti hesablayır.
 class ProductScreen extends StatefulWidget {
-  const ProductScreen({super.key});
+  const ProductScreen({super.key, this.initialQuery = ''});
+  final String initialQuery;
 
   @override
   State<ProductScreen> createState() => _ProductScreenState();
@@ -48,6 +49,12 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   void initState() {
     super.initState();
+    _ctl.text = widget.initialQuery;
+    if (widget.initialQuery.trim().length >= 2) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search(widget.initialQuery);
+      });
+    }
     ProductSearch.recent().then((r) {
       if (mounted) setState(() => _recent = r);
     });
