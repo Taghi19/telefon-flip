@@ -14,22 +14,23 @@ class AppColors {
   static const night = AppColors._(true);
   static const day = AppColors._(false);
 
-  Color get bg1 => dark ? const Color(0xFF090A0B) : const Color(0xFFF8F8F7);
-  Color get bg2 => dark ? const Color(0xFF101112) : const Color(0xFFFFFFFF);
-  Color get card => dark ? const Color(0xFF151719) : const Color(0xFFFFFFFF);
-  Color get cardHi => dark ? const Color(0xFF212427) : const Color(0xFFE7ECEB);
-  Color get border => dark ? const Color(0xFF36393B) : const Color(0xFFD7DCDA);
-  Color get text => dark ? const Color(0xFFF8F8F8) : const Color(0xFF101314);
-  Color get muted => dark ? const Color(0xFFB8BCBF) : const Color(0xFF51595B);
-  Color get faint => dark ? const Color(0xFF979FA3) : const Color(0xFF61696C);
-  Color get green => dark ? const Color(0xFF77E9CC) : const Color(0xFF006853);
-  Color get primary => dark ? const Color(0xFFC8F7E4) : const Color(0xFF005E60);
+  Color get bg1 => dark ? const Color(0xFF121615) : const Color(0xFFFAF9F6);
+  Color get bg2 => dark ? const Color(0xFF171C19) : const Color(0xFFFFFFFF);
+  Color get card => dark ? const Color(0xFF1B211F) : const Color(0xFFFFFFFF);
+  Color get cardHi => dark ? const Color(0xFF242D28) : const Color(0xFFF0F1EC);
+  Color get border => dark ? const Color(0xFF354039) : const Color(0xFFD9DFD9);
+  Color get text => dark ? const Color(0xFFF0F2ED) : const Color(0xFF222728);
+  Color get muted => dark ? const Color(0xFFB4BFB7) : const Color(0xFF535F58);
+  Color get faint => dark ? const Color(0xFFA4B0A8) : const Color(0xFF626D65);
+  Color get green => dark ? const Color(0xFFA8DFCB) : const Color(0xFF24766E);
+  Color get primary => dark ? const Color(0xFFA8DFCB) : const Color(0xFF24766E);
   Color get onGreen => dark ? const Color(0xFF071C17) : const Color(0xFFFFFFFF);
   Color get orange => dark ? const Color(0xFFFFCC84) : const Color(0xFF8A4900);
   Color get red => dark ? const Color(0xFFFF898F) : const Color(0xFFB42135);
   Color get blue => dark ? const Color(0xFFABC8F6) : const Color(0xFF305994);
   Color get violet => dark ? const Color(0xFFCEBEFA) : const Color(0xFF62459B);
   Color get pink => dark ? const Color(0xFFF6B9D1) : const Color(0xFF973366);
+  Color get accentSurface => dark ? const Color(0xFF20372D) : const Color(0xFFE4F0E8);
   Color get cyan => green;
   Color get green2 => green;
   static const marker = Color(0xFFFACC15);
@@ -55,6 +56,8 @@ abstract final class AppFont {
 }
 
 abstract final class AppSize {
+  static const listingAspect = 1.65;
+  static const feedWidth = 600.0;
   static const dot = 8.0;
   static const smallIcon = 14.0;
   static const inlineIcon = 16.0;

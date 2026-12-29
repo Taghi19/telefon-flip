@@ -20,10 +20,10 @@ void main() {
           home: DetailScreen(listing: item, heroTag: 'test', generic: true)));
       await tester.pumpAndSettle();
       expect(find.text('Sərfəli'), findsOneWidget);
-      expect(find.text('Bazardan 20% ucuz'), findsOneWidget);
+      expect(find.textContaining('Bazardan 20% ucuz'), findsOneWidget);
       expect(find.text('240 ₼'), findsOneWidget);
-      expect(tester.widget<Text>(find.text('960 ₼')).style!.fontSize, lessThan(19));
-      expect(find.text('Saytda aç'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('960 ₼')).style!.fontSize, lessThan(AppFont.title));
+      expect(find.text('Satıcıya keç'), findsOneWidget);
       await tester.tap(find.text('Saxla'));
       await tester.pumpAndSettle();
       expect(find.text('Saxlanılıb'), findsOneWidget);

@@ -56,70 +56,71 @@ class ListingOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final image = thumb ?? photos.firstOrNull;
     final summary = verdict;
-    final d = discount;
-    final pct = d == null ? null : (d.abs() * 100).round();
-    final phrase = d == null || pct == 0 ? null :
-        'Bazardan $pct% ${d > 0 ? 'ucuz' : 'baha'}';
+    final facts = rows.skip(1).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [const GlassBackButton(), const Spacer(), ...actions]),
-      const SizedBox(height: AppSpace.sm),
-      Row(children: [
-        if (image != null && !context.largeType) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: SizedBox.square(dimension: AppSize.avatar, child: netImage(image)),
-          ),
-          const SizedBox(width: AppSpace.md),
-        ],
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Semantics(header: true, child: Text(title, style: context.type.title)),
-          if (meta.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(meta, style: context.type.footnote),
-          ],
-        ])),
-      ]),
-      if (summary != null) ...[
-        const SizedBox(height: AppSpace.md),
-        Wrap(spacing: AppSpace.md, runSpacing: AppSpace.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-              decoration: BoxDecoration(
-                color: fade(summary.$1, .14),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(summary.$2, color: summary.$1, size: AppSize.icon),
-                const SizedBox(width: AppSpace.sm),
-                Flexible(child: Text(summary.$3, style: context.type.callout.copyWith(
-                  color: summary.$1, fontWeight: FontWeight.w700))),
-              ]),
-            ),
-            if (phrase != null)
-              Text(phrase, style: context.type.callout.copyWith(
-                color: summary.$1 == context.palette.green ? summary.$1 : context.palette.muted)),
-          ]),
-        if (summary.$1 != context.palette.green) ...[
-          const SizedBox(height: AppSpace.sm),
-          Text(summary.$4, style: context.type.footnote),
-        ],
-      ],
       const SizedBox(height: AppSpace.md),
       ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        child: AspectRatio(
-          aspectRatio: 1.7,
+        child: AspectRatio(aspectRatio: AppSize.listingAspect,
           child: DetailGallery(photos: photos, loading: loading,
-            heroTag: heroTag, onOpen: onOpen, thumbnail: image),
-        ),
+            heroTag: heroTag, onOpen: onOpen, thumbnail: image)),
       ),
-      PriceTable(rows),
+      const SizedBox(height: AppSpace.xl),
+      Semantics(header: true, child: Text(title, style: context.type.title)),
+      if (meta.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text(meta, style: context.type.footnote),
+      ],
+      const SizedBox(height: AppSpace.lg),
+      Wrap(spacing: AppSpace.xl, runSpacing: AppSpace.sm,
+        crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (rows.isNotEmpty) Semantics(label: rows.first.$1,
+            child: Text(rows.first.$2, style: context.type.priceL)),
+          if (summary != null) Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(summary.$2, color: summary.$1, size: AppSize.icon),
+            const SizedBox(width: AppSpace.compact),
+            Flexible(child: Text(summary.$3,
+              style: context.type.callout.copyWith(color: summary.$1))),
+          ]),
+        ]),
+      const SizedBox(height: AppSpace.xl),
+      Glass(color: summary != null && summary.$1 == context.palette.green
+          ? context.palette.accentSurface : context.palette.card,
+        borderColor: summary == null ? context.palette.border : summary.$1 == context.palette.green
+          ? context.palette.accentSurface : fade(summary.$1, .4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(summary == null ? 'Əsas məlumatlar' : summary.$1 != context.palette.green
+              ? 'Qərar verməzdən əvvəl' : 'Niyə baxmağa dəyər?', style: context.type.headline),
+          if (summary != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(summary.$4, style: context.type.body.copyWith(color: context.palette.muted)),
+          ],
+          if (facts.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            const Divider(),
+            const SizedBox(height: AppSpace.md),
+            LayoutBuilder(builder: (context, bounds) {
+              final width = context.largeType ? bounds.maxWidth : (bounds.maxWidth - AppSpace.lg) / 2;
+              return Wrap(spacing: AppSpace.lg, runSpacing: AppSpace.md, children: [
+                for (final (label, value) in facts) SizedBox(width: width,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: context.type.caption),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(value, style: context.type.priceM),
+                  ])),
+              ]);
+            }),
+            const SizedBox(height: AppSpace.md),
+            Text(discount == null ? 'Elan məlumatları əsasında'
+              : 'Bazardan ${(discount!.abs() * 100).round()}% ${discount! >= 0 ? 'ucuz' : 'baha'} · elan məlumatları əsasında',
+              style: context.type.caption),
+          ],
+        ])),
+      const SizedBox(height: AppSpace.md),
     ]);
   }
 }
-
 class DetailSection extends StatelessWidget {
   const DetailSection(this.label, this.icon, this.child, {super.key, this.expanded = false});
   final String label;
@@ -150,7 +151,7 @@ class ListingTile extends StatelessWidget {
     super.key, required this.title, required this.price, required this.onTap,
     required this.save, this.image, this.heroTag, this.onLongPress,
     this.meta = '', this.subtitle = '', this.market, this.discount,
-    this.flags = const [], this.extra, this.hasRisk = false,
+    this.flags = const [], this.extra, this.hasRisk = false, this.featured = false,
   });
   final String title, price, meta, subtitle;
   final String? image, heroTag, market;
@@ -159,10 +160,12 @@ class ListingTile extends StatelessWidget {
   final List<Widget> flags;
   final Widget? extra;
   final bool hasRisk;
+  final bool featured;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   @override
   Widget build(BuildContext context) {
+    if (featured) return _featured(context);
     final photo = ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: SizedBox.square(dimension: context.largeType ? AppSize.avatar : AppSize.thumb,
@@ -212,6 +215,51 @@ class ListingTile extends StatelessWidget {
             if (extra != null) extra!,
           ]),
         ),
+      ),
+    );
+  }
+
+  Widget _featured(BuildContext context) {
+    final photo = AspectRatio(aspectRatio: AppSize.listingAspect, child: netImage(image));
+    final cheap = !hasRisk && flags.isEmpty && (discount ?? 0) > 0;
+    return Material(color: context.palette.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: context.palette.border, width: AppSize.line)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: () { HapticFeedback.selectionClick(); onTap(); },
+        onLongPress: onLongPress,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Stack(children: [
+            heroTag == null ? photo : Hero(tag: heroTag!, child: photo),
+            Positioned(top: AppSpace.sm, right: AppSpace.sm,
+              child: Material(color: context.palette.card, borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Padding(padding: const EdgeInsets.only(top: AppSpace.compact, right: AppSpace.compact), child: save))),
+          ]),
+          Padding(padding: const EdgeInsets.all(AppSpace.inset),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (context.largeType) ...[
+                Text(title, style: context.type.headline),
+                Text(price, style: context.type.priceM),
+              ] else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text(title, style: context.type.headline, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: AppSpace.md),
+                Text(price, style: context.type.priceM),
+              ]),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xs), Text(meta, style: context.type.footnote),
+              ],
+              const SizedBox(height: AppSpace.sm),
+              if (flags.isNotEmpty)
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: flags.take(2).toList())
+              else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(cheap ? Icons.check_rounded : Icons.info_outline_rounded,
+                  size: AppSize.inlineIcon, color: cheap ? context.palette.green : context.palette.muted),
+                const SizedBox(width: AppSpace.compact),
+                Expanded(child: Text(cheap ? 'Oxşar elanlardan daha ucuz' : market ?? 'Bazar qiyməti hələ məlum deyil',
+                  style: context.type.footnote.copyWith(color: cheap ? context.palette.green : context.palette.muted))),
+              ]),
+            ])),
+        ]),
       ),
     );
   }

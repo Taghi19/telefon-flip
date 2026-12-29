@@ -86,7 +86,7 @@ ThemeData buildTheme(AppColors colors) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: colors.green,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: AppFont.label),
+        textStyle: base.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: AppFont.label),
       ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(

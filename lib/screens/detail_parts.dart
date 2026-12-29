@@ -644,7 +644,7 @@ class DetailBottomBar extends StatelessWidget {
               ),
               child: Semantics(label: openLabel, excludeSemantics: true,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Flexible(child: Text('Saytda aç', textAlign: TextAlign.center,
+                  Flexible(child: Text('Satıcıya keç', textAlign: TextAlign.center,
                     style: context.type.body.copyWith(color: p.onGreen, fontWeight: FontWeight.w700))),
                   const SizedBox(width: AppSpace.sm),
                   Icon(openIcon, size: AppSize.icon),

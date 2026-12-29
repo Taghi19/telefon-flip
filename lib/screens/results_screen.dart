@@ -100,7 +100,8 @@ class ResultsScreen extends StatelessWidget {
 
 /// Elan kartı: şəkil, model, qiymət + bazar fərqi, mənbə və vaxt, ən vacib siqnallar.
 class ListingCard extends StatelessWidget {
-  const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra, this.generic = false});
+  const ListingCard({super.key, required this.l, this.heroPrefix = 'r', this.extra, this.generic = false, this.featured = false});
+  final bool featured;
   final Listing l;
   final String heroPrefix;
   final Widget? extra;
@@ -121,6 +122,7 @@ class ListingCard extends StatelessWidget {
       for (final w in l.warnings) Pill(w, color: context.palette.orange),
     ];
     return ListingTile(
+      featured: featured,
       title: l.modelKey ?? l.title,
       price: '${l.price} ₼',
       image: l.thumb,
